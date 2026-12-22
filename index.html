@@ -123,7 +123,7 @@ body.on .stw .stage{box-shadow:0 0 0 1px #000,0 0 50px rgba(255,43,214,.35),0 0 
 <div class="mix">
   <div class="stw">
   <div class="ledbar"></div>
-  <div class="hold" id="hold" hidden><b class="gold">📺 Video en pantalla externa</b><span>Arrastra la ventana de salida a tu TV o proyector (HDMI) y haz doble clic en ella para pantalla completa.</span><button class="ctl" id="bBack">Regresar el video aquí</button></div>
+  <div class="hold" id="hold" hidden><b class="gold">📺 En la TV</b><button class="ctl" id="bBack">Regresar aquí</button></div>
   <div class="stage" id="stage">
     <video id="vA" playsinline preload="auto"></video>
     <video id="vB" playsinline preload="auto" style="opacity:0"></video>
@@ -153,7 +153,7 @@ body.on .stw .stage{box-shadow:0 0 0 1px #000,0 0 50px rgba(255,43,214,.35),0 0 
 .spacer{flex:1}
 </style>
   <div class="deck">
-    <div hidden><strong id="title">Sin video</strong><span id="time">0:00 / 0:00</span><input id="seek" type="range" min="0" max="1000" value="0"></div>
+    <strong id="title" hidden>Sin video</strong>
     <div class="row">
       <button class="ctl" id="bPrev" title="Anterior (P)">⏮</button>
       <button class="ctl big btn-gold" id="bPlay" title="Reproducir/Pausa (Espacio)">▶</button>
@@ -163,11 +163,12 @@ body.on .stw .stage{box-shadow:0 0 0 1px #000,0 0 50px rgba(255,43,214,.35),0 0 
       <button class="ctl" id="bAuto" title="Auto volumen: empareja el nivel de tus videos">🎚️ Auto</button>
       <button class="ctl" id="bRit" title="Mismo ritmo: elige la siguiente pista con el BPM más parecido">🥁 Ritmo</button>
       <button class="ctl" id="bMidi" title="Prender o apagar tu controlador DJ (USB)">🎛️ Control: OFF</button><button class="ctl" id="bMidiCfg" title="Configurar controlador">⚙️</button>
-      <div class="cue" id="cueG" title="Marcas de la canción del plato elegido (se guardan)"><span class="cd"><button data-p="0">A</button><button data-p="1">B</button><button data-p="2">C</button></span><button data-c="in" title="Marcar aquí el inicio">▶| Inicio</button><b id="ciG">—</b><button data-c="in-" title="−0.5 s">−</button><button data-c="in+" title="+0.5 s">+</button><button data-c="out" title="Marcar aquí el final (ahí empieza la mezcla)">|■ Final</button><b id="coG">—</b><button data-c="out-" title="−0.5 s">−</button><button data-c="out+" title="+0.5 s">+</button><button data-c="clr" title="Borrar marcas">✕</button></div>
+      <div class="cue" id="cueG" title="Marcas de la canción del plato elegido (se guardan por canción)"><span class="cd"><button data-p="0">A</button><button data-p="1">B</button><button data-p="2">C</button></span><button data-c="in" title="Marcar el inicio exacto donde va la canción">▶|</button><label>Saltar inicio <select id="cueIn"></select></label><button data-c="out" title="Marcar el final exacto (ahí empieza la mezcla)">|■</button><label>Quitar final <select id="cueOut"></select></label><button data-c="clr" title="Borrar marcas">✕</button></div>
       <span class="spacer"></span>
       <button class="ctl" id="bOut" title="Pantalla de salida para HDMI">📺 HDMI</button>
       <button class="ctl" id="bFull" title="Pantalla completa (F)">⛶</button>
     </div>
+    <div class="skr"><input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Recorrer la pista"><span id="time">0:00 / 0:00</span></div>
     <div class="row row2">
       <label class="knob">Mezcla <input id="xf" type="range" min="0" max="12" step="1" value="4"><output id="xfo">4s</output></label>
       <label class="knob">🔊 <input id="vol" type="range" min="0" max="1" step="0.01" value="0.9"></label>
@@ -391,7 +392,7 @@ main{grid-template-columns:minmax(0,1fr)!important}
   .dio{padding:2px}.dio button{padding:4px 6px;font-size:11px}
   .kns{gap:2px}.kn{gap:1px;font-size:10px}.kn .dial{width:36px;height:36px}.kn i::after{height:10px;width:3px;margin-left:-1.5px}.kn output{font-size:11px}
   .dk .eqh{padding-top:4px}.dk .eqh small{font-size:11px}.dk select{padding:2px 4px;font-size:12px}
-  .dk .eqb{padding:4px 2px}.band{gap:1px}.band input{height:clamp(44px,calc(100vh - 532px),130px)}.band output{font-size:9px}.band span{font-size:9px}
+  .dk .eqb{padding:4px 2px}.band{gap:1px}.band input{height:clamp(44px,calc(100vh - 532px),240px)}.band output{font-size:9px}.band span{font-size:9px}
   .bas{padding:6px 8px;gap:6px;font-size:12px}.bnud .ctl{min-height:28px;height:28px}
   .dkc .dkb{grid-column:auto;min-height:32px}
   .dk{gap:5px 8px}
@@ -401,9 +402,9 @@ main{grid-template-columns:minmax(0,1fr)!important}
   .deck .ctl{height:32px!important;min-width:32px;font-size:13px!important;padding:0 7px!important}.deck .ctl.big{height:34px!important;min-width:46px}
   .deck .row{gap:5px!important;flex-wrap:nowrap}.deck .row:first-child{overflow:hidden}
   main>section>.deck{padding:6px 8px!important}
-  .dkl,.dkg{top:96px!important}
+
   /* listas como ventanas flotantes dentro del plato (no empujan nada) */
-  .dkl,.dkg{position:absolute;left:8px;right:8px;top:132px;bottom:8px;z-index:6;max-height:none;box-shadow:0 12px 40px #000;border-color:var(--gold2)}
+  
 }
 .eqn[hidden]{display:none!important}
 .cue{grid-column:1/-1;display:flex;align-items:center;gap:3px;font-size:11px;background:#07080c;border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -435,6 +436,26 @@ main{grid-template-columns:minmax(0,1fr)!important}
 .eqh .aeq.on{border-color:#b98cff;color:#d9c2ff;box-shadow:0 0 10px rgba(185,140,255,.35)}
 @media (max-width:1250px){.brand{display:none}}
 @media (max-width:1150px){#cueG [data-c$="-"],#cueG [data-c$="+"]{display:none}}
+
+/* recuadro "video en la TV": mismo tamaño que el video, sin empujar nada */
+@media (min-width:1000px){.hold{aspect-ratio:16/9;padding:6px!important;gap:6px!important;overflow:hidden;border-width:1px}.hold b{font-size:16px!important}.hold .ctl{height:28px!important;font-size:12px!important;padding:0 10px!important}}
+
+/* ===== v20: modo TV, línea de pista, marcas, listas ===== */
+.skr{display:flex;align-items:center;gap:8px;margin:4px 0 0}.skr .seek{flex:1;margin:0;height:14px}.skr #time{font-size:12px;color:var(--mute);white-space:nowrap;min-width:84px;text-align:right}
+#cueG label{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--mute);white-space:nowrap}
+#cueG select{height:24px;border-radius:7px;border:1px solid var(--line);background:#1a1d26;color:var(--gold);font:700 11px Montserrat,sans-serif;padding:0 2px;max-width:92px}
+#cueG.has select{color:#9fffb5}
+body.tv main>section{grid-template-columns:minmax(0,1fr)!important}
+body.tv .mix{display:none!important}
+@media (min-width:1000px){body.tv .band input{height:clamp(44px,calc(100vh - 492px),260px)}}
+.dkx{position:absolute;right:14px;z-index:8;width:26px;height:26px;border-radius:50%;border:1px solid var(--gold2);background:#1a1d26;color:var(--gold);font-weight:800;cursor:pointer}
+.dkx[hidden]{display:none}
+.dkl,.dkg{position:absolute!important;left:8px;right:8px;bottom:8px;z-index:6;max-height:none!important;overflow:auto;box-shadow:0 12px 40px #000;border-color:var(--gold2)}
+.dkt.brs{outline:2px solid #38c8ff;box-shadow:0 0 14px #38c8ff}
+.dkl li.brs{outline:2px solid #38c8ff;background:#10304a!important}
+.dk.drop{outline:3px dashed var(--gold);outline-offset:-4px}
+.dkh{cursor:pointer}.dk{position:relative}
+@media (max-width:1150px){#cueG label{font-size:0}#cueG label select{font-size:11px}}
 </style>
 </body>
 </html>
