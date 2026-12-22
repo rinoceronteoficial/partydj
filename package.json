@@ -1,5 +1,0 @@
-{
-  "name": "partydj",
-  "private": true,
-  "dependencies": { "firebase-admin": "^12.1.0", "stripe": "^16.0.0" }
-}
