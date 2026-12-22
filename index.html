@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PARTY DJ</title>
+<meta name="description" content="Reproductor DJ de video en tu navegador: mezcla tus videos, salida HDMI, ecualizador y YouTube.">
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Reproductor de video web tipo DJ: cargas carpetas de videos desde tu dispositivo y se reproducen solas como lista de reproducción, con mezcla suave entre un video y el siguiente. Tiene aleatorio, repetir, volumen, búsqueda, pantalla completa, videos y playlists de YouTube por link con su reproductor oficial, y una ventana de salida para mandar el video a una TV o proyector por HDMI. Dos platos tipo tornamesa que giran, luces de colores que pulsan con la música y estilo oscuro con dorado, como una consola de VJ o Virtual DJ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080c;--panel:#12141b;--line:#2a2d38;--ink:#f3eee2;--mute:#a39d8c;--gold:#f2c14e;--gold2:#c9922a;--hot:#ff4d6d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 20% -10%,#2a2010 0,transparent 45%),var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.gold{background:linear-gradient(180deg,#fffbe8 0%,#ffeeb0 18%,#f7cf68 36%,#c48a24 52%,#8a5810 58%,#e3b04a 70%,#fff0bd 86%,#c9922e 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn-gold{background:linear-gradient(180deg,#fff7d6 0%,#ffe08a 18%,#c9922a 42%,#8a5a12 52%,#e7b54a 68%,#fff0b8 86%,#b07a1e 100%);color:#2a1a00;border:1px solid #fff0b8;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 18px rgba(255,190,70,.25)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<style>
+.lights{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.lights i{position:absolute;width:42vmax;height:42vmax;border-radius:50%;filter:blur(70px);opacity:.28;animation:float 14s ease-in-out infinite alternate}
+.lights i:nth-child(1){background:#ff2bd6;left:-12vmax;top:-10vmax}
+.lights i:nth-child(2){background:#00e5ff;right:-14vmax;top:-6vmax;animation-delay:-3s}
+.lights i:nth-child(3){background:#f2c14e;left:30%;bottom:-20vmax;animation-delay:-6s}
+.lights i:nth-child(4){background:#7c4dff;left:-10vmax;bottom:-14vmax;animation-delay:-9s}
+.lights i:nth-child(5){background:#39ff88;right:-12vmax;bottom:-16vmax;animation-delay:-12s}
+body.on .lights i{animation:float 14s ease-in-out infinite alternate,beat .52s ease-in-out infinite alternate;opacity:.42}
+@keyframes float{to{transform:translate(6vmax,4vmax) scale(1.15)}}
+@keyframes beat{from{filter:blur(70px) brightness(.8)}to{filter:blur(60px) brightness(1.5)}}
+</style>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1300px;margin:0 auto;padding:14px 16px}
+header h1{margin:0;font:900 clamp(30px,5vw,46px)/1.05 Cinzel,Georgia,serif;letter-spacing:.04em}
+header small{display:block;color:var(--mute);font-size:14px}
+.load{display:flex;gap:8px;flex-wrap:wrap}
+.load label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;cursor:pointer}
+label.slot{display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:8px 18px;filter:saturate(.55) brightness(.8);transition:filter .3s,box-shadow .3s}
+label.slot em{font:600 11px Montserrat,sans-serif;font-style:normal;opacity:.8}
+label.slot.full{filter:none}
+label.slot.on{filter:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 2px #fff0b8,0 0 22px rgba(255,209,102,.9)}
+label.slot.on em::before{content:"▶ "}
+label.slot b{white-space:nowrap}
+.dkf label.slot em{white-space:nowrap}
+#list li.grp{display:flex;justify-content:space-between;padding:8px 12px;margin-top:6px;font:800 13px Cinzel,serif;color:var(--gold);background:rgba(242,193,78,.08);border-radius:8px;cursor:default}
+#list li.grp.on{background:rgba(242,193,78,.2)}
+#list li.grp span{color:var(--mute);font:600 12px Montserrat,sans-serif}
+.load input,label.slot input{position:absolute;width:1px;height:1px;opacity:0}
+label.slot{position:relative;cursor:pointer;border-radius:999px}
+.dkf{grid-column:1/-1}
+.dkf label.slot{width:100%;flex-direction:row;justify-content:center;gap:10px;min-height:46px;padding:8px 14px}
+.dkf label.slot em{font-size:12px}
+</style>
+<header>
+  <div><h1 class="gold">PARTY DJ</h1><small>Mezcla tus videos como un profesional</small></div>
+  <div class="hbtn"><button class="ctl" id="bAutoH" title="Pasar el video solo a la TV al conectar HDMI">📺 Auto HDMI: ON</button><button class="ctl" id="bHelp" title="Cómo conectar tu TV o proyector">📖 Instructivo: pantalla externa</button></div>
+  <div class="acc"><a class="brand gold" href="https://tecnoavanzcommunications.vercel.app" target="_blank" rel="noopener">TECNO AVANZ COMMUNICATIONS</a><button class="ctl" id="bAcc" title="Registro, pagos y avisos"><i class="led" id="led"></i> 👤 Mi cuenta</button><button class="ctl" id="bInst" title="Instalar PARTY DJ en tu computadora">💻 Instalar en mi PC</button></div>
+  <div class="load">
+    <label class="btn-gold slot" id="slot1"><b>📁 Carpeta A</b><em>vacía</em><input id="in1" type="file" webkitdirectory directory multiple></label>
+    <label class="btn-gold slot" id="slot2"><b>📁 Carpeta B</b><em>vacía</em><input id="in2" type="file" webkitdirectory directory multiple></label>
+    <label class="btn-gold slot" id="slot3"><b>📁 Carpeta C</b><em>vacía</em><input id="in3" type="file" webkitdirectory directory multiple></label>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;max-width:1300px;margin:0 auto;padding:0 16px 16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 0 0 1px #000,0 20px 60px rgba(0,0,0,.6)}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;transition:none}
+.yh{position:absolute;inset:0;opacity:0}.yh iframe{width:100%;height:100%;border:0}
+.stage:fullscreen{border-radius:0;border:0}
+.hold[hidden]{display:none!important}
+.hold{aspect-ratio:16/9;border-radius:14px;border:2px dashed var(--gold2);display:grid;place-content:center;gap:10px;text-align:center;padding:20px;background:#0c0d12;color:var(--mute)}
+.hold b{font:900 clamp(20px,3.5vw,30px) Cinzel,serif}
+.hold .ctl{justify-self:center;padding:0 16px;color:var(--ink)}
+#bOut{padding:0 12px;font-size:15px}#bOut.on{border-color:var(--gold);color:var(--gold)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute);background:repeating-linear-gradient(135deg,#0c0d12 0 18px,#0f1117 18px 36px)}
+.empty b{display:block;font:900 clamp(22px,4vw,34px)/1.1 Cinzel,serif;margin-bottom:8px}
+.empty.drag{outline:3px dashed var(--gold);outline-offset:-12px}
+.nowbar{position:absolute;left:0;right:0;top:0;padding:10px 14px;background:linear-gradient(#000c,#0000);font-weight:600;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none}
+.stage:hover .nowbar,.stage.show .nowbar{opacity:1}
+</style>
+<main>
+<section>
+<style>
+.mix{display:block;min-width:0}
+main>section{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,1fr);gap:0 14px;align-items:start;min-width:0}
+main>section>.deck{margin-top:14px}
+main>section>.decks,main>section>.eqn{grid-column:1/-1}
+@media(max-width:800px){main>section{grid-template-columns:1fr}}
+.stw .hold{font-size:13px;padding:10px}
+.plat{text-align:center}
+.plat h3{margin:0 0 6px;font:900 22px Cinzel,serif}
+.ring{width:min(150px,38vw);aspect-ratio:1;margin:0 auto;border-radius:50%;padding:8px;background:conic-gradient(#ff2bd6,#00e5ff,#39ff88,#f2c14e,#7c4dff,#ff2bd6);opacity:.25;transition:opacity .4s}
+.plat.spin .ring{opacity:1;animation:hue 3s linear infinite}
+.disc{position:relative;width:100%;height:100%;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1c1c1c 2px 4px);box-shadow:0 0 0 4px #000,0 10px 30px #000;animation:spin 1.8s linear infinite;animation-play-state:paused}
+.disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40deg,rgba(255,255,255,.14) 50deg,transparent 70deg 220deg,rgba(255,255,255,.08) 235deg,transparent 260deg)}
+.disc .lab{position:absolute;inset:32%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#fff0b8 0 8%,#c9922a 9% 60%,#8a5a12 61%);font:900 18px Cinzel,serif;color:#2a1a00}
+.plat.spin .disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+.pt{margin:10px 0 0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plat.spin .pt{color:var(--ink)}
+.ledbar{height:6px;border-radius:6px;margin:8px 0;background:repeating-linear-gradient(90deg,#ff2bd6 0 30px,#00e5ff 30px 60px,#39ff88 60px 90px,#f2c14e 90px 120px,#7c4dff 120px 150px);background-size:300px 100%;opacity:.35;box-shadow:0 0 14px rgba(255,43,214,.5)}
+body.on .ledbar{opacity:1;animation:run 1.2s linear infinite}
+@keyframes run{to{background-position:300px 0}}
+.stw .stage{box-shadow:0 0 0 1px #000,0 20px 60px rgba(0,0,0,.6),0 0 40px rgba(0,229,255,.18)}
+body.on .stw .stage{box-shadow:0 0 0 1px #000,0 0 50px rgba(255,43,214,.35),0 0 90px rgba(0,229,255,.25)}
+.xfr{display:flex;align-items:center;gap:10px;margin:4px 0 2px;font:900 15px Cinzel,serif;color:var(--gold)}
+.xfr .rail{flex:1;height:10px;border-radius:10px;background:linear-gradient(90deg,#ff2bd6,#7c4dff 50%,#00e5ff);position:relative;opacity:.85}
+.xfr i{position:absolute;top:50%;left:0;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:6px;background:linear-gradient(180deg,#fff7d6,#c9922a 50%,#8a5a12 52%,#fff0b8);border:1px solid #fff0b8;box-shadow:0 0 12px rgba(242,193,78,.7);transition:left .2s}
+</style>
+<div class="mix">
+  <div class="stw">
+  <div class="ledbar"></div>
+  <div class="hold" id="hold" hidden><b class="gold">📺 Video en pantalla externa</b><span>Arrastra la ventana de salida a tu TV o proyector (HDMI) y haz doble clic en ella para pantalla completa.</span><button class="ctl" id="bBack">Regresar el video aquí</button></div>
+  <div class="stage" id="stage">
+    <video id="vA" playsinline preload="auto"></video>
+    <video id="vB" playsinline preload="auto" style="opacity:0"></video>
+    <video id="vC" playsinline preload="auto" style="opacity:0"></video>
+    <div class="yh" id="yA"></div>
+    <div class="yh" id="yB"></div>
+    <div class="nowbar" id="nowbar"></div>
+    <div class="empty" id="empty"><div><b class="gold">Carga tus videos</b>En cada plato toca <strong>📁 Carpeta</strong> y elige una carpeta de videos. El Plato A toca su carpeta completa, luego el B y luego el C, todo mezclado.</div></div>
+  </div>
+  <div class="ledbar"></div>
+  </div>
+</div>
+
+<style>
+.deck{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.now{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.now strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.now span{color:var(--mute);font-size:14px;white-space:nowrap}
+.seek{width:100%;margin:10px 0 6px;accent-color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl{min-width:44px;height:44px;border-radius:12px;border:1px solid var(--line);font-size:18px}.ctl:not(.btn-gold){background:#1a1d26}
+.ctl.big{min-width:64px;height:52px;border-radius:999px;font-size:22px}
+.ctl.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px rgba(242,193,78,.35)}
+.knob{display:flex;align-items:center;gap:8px;padding:0 6px;font-size:14px;color:var(--mute)}
+.knob input{width:110px;accent-color:var(--gold)}
+.knob output{color:var(--ink);min-width:3ch}
+.spacer{flex:1}
+</style>
+  <div class="deck">
+    <div hidden><strong id="title">Sin video</strong><span id="time">0:00 / 0:00</span><input id="seek" type="range" min="0" max="1000" value="0"></div>
+    <div class="row">
+      <button class="ctl" id="bPrev" title="Anterior (P)">⏮</button>
+      <button class="ctl big btn-gold" id="bPlay" title="Reproducir/Pausa (Espacio)">▶</button>
+      <button class="ctl" id="bNext" title="Siguiente (N)">⏭</button>
+      <button class="ctl" id="bShuf" title="Aleatorio">🔀</button>
+      <button class="ctl" id="bLoop" title="Repetir lista">🔁</button>
+      <button class="ctl" id="bAuto" title="Auto volumen: empareja el nivel de tus videos">🎚️ Auto</button>
+      <button class="ctl" id="bRit" title="Mismo ritmo: elige la siguiente pista con el BPM más parecido">🥁 Ritmo</button>
+      <button class="ctl" id="bMidi" title="Prender o apagar tu controlador DJ (USB)">🎛️ Control: OFF</button><button class="ctl" id="bMidiCfg" title="Configurar controlador">⚙️</button>
+      <div class="cue" id="cueG" title="Marcas de la canción del plato elegido (se guardan)"><span class="cd"><button data-p="0">A</button><button data-p="1">B</button><button data-p="2">C</button></span><button data-c="in" title="Marcar aquí el inicio">▶| Inicio</button><b id="ciG">—</b><button data-c="in-" title="−0.5 s">−</button><button data-c="in+" title="+0.5 s">+</button><button data-c="out" title="Marcar aquí el final (ahí empieza la mezcla)">|■ Final</button><b id="coG">—</b><button data-c="out-" title="−0.5 s">−</button><button data-c="out+" title="+0.5 s">+</button><button data-c="clr" title="Borrar marcas">✕</button></div>
+      <span class="spacer"></span>
+      <button class="ctl" id="bOut" title="Pantalla de salida para HDMI">📺 HDMI</button>
+      <button class="ctl" id="bFull" title="Pantalla completa (F)">⛶</button>
+    </div>
+    <div class="row row2">
+      <label class="knob">Mezcla <input id="xf" type="range" min="0" max="12" step="1" value="4"><output id="xfo">4s</output></label>
+      <label class="knob">🔊 <input id="vol" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+      <form class="ytf" id="ytf"><input id="ytu" type="url" inputmode="url" placeholder="Pega link de YouTube (video o playlist)" aria-label="Link de YouTube"><button class="btn-gold" type="submit">+ YouTube</button></form>
+    </div>
+  </div>
+  <div class="decks" id="decks"></div>
+  <small class="eqn" hidden>Platos, perillas y ecualizador: para tus videos. En YouTube no aplican. "Quitar voz" y "Solo voz" funcionan mejor en canciones estéreo con la voz al centro.</small>
+</section>
+<style>
+.decks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+@media(max-width:1000px){.decks{grid-template-columns:1fr}}
+.dk{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:92px 1fr;gap:10px 12px;align-items:center;transition:box-shadow .4s,border-color .4s}
+.dk:has(.plat.spin){border-color:var(--gold2);box-shadow:0 0 24px rgba(242,193,78,.25)}
+.dk .plat .ring{width:92px;padding:6px}
+.dk .disc .lab{font-size:16px}
+.dkh b{font:900 20px Cinzel,serif}
+.dkh .pt{margin:4px 0 0;max-width:100%}
+.kns{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;justify-items:center}
+.kn{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mute);user-select:none}
+.kn .dial{--p:0%;position:relative;width:52px;height:52px;border-radius:50%;cursor:ns-resize;touch-action:none;background:radial-gradient(circle at 50% 35%,#3a3d48,#111318 70%);box-shadow:0 0 0 3px #000,0 0 0 5px #2a2d38,0 6px 14px #000,inset 0 2px 3px rgba(255,255,255,.15);outline:none}
+.kn .dial::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(from -135deg,#f2c14e var(--p),#2a2d38 var(--p) 75%,transparent 75%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%);z-index:-1}
+.kn .dial{z-index:0}
+.kn .dial:focus-visible{box-shadow:0 0 0 3px var(--gold),0 6px 14px #000}
+.kn i{position:absolute;inset:6px;border-radius:50%;transform:rotate(-135deg)}
+.kn i::after{content:"";position:absolute;left:50%;top:2px;width:4px;height:14px;margin-left:-2px;border-radius:3px;background:#fff0b8;box-shadow:0 0 8px #f2c14e}
+.kn.act span{color:var(--gold)}
+.kn output{color:var(--ink);font-weight:700;font-size:13px}
+.dk .eqh{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.dk .eqh small{color:var(--mute)}
+.dk select{background:#1a1d26;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.dk .eqb{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,1fr);gap:2px;background:#07080c;border:1px solid #000;border-radius:12px;padding:8px 4px;box-shadow:inset 0 0 20px #000}
+.band{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--mute)}
+.band output{font:700 10px Montserrat,sans-serif;color:var(--ink)}
+.band input{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:none;appearance:none;width:18px;height:90px;margin:0;background:transparent;cursor:pointer}
+.band input::-webkit-slider-runnable-track{width:5px;border-radius:6px;background:linear-gradient(0deg,#ff2bd6,#7c4dff,#00e5ff,#39ff88,#f2c14e)}
+.band input::-moz-range-track{width:5px;border-radius:6px;background:linear-gradient(0deg,#ff2bd6,#7c4dff,#00e5ff,#39ff88,#f2c14e)}
+.band input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:10px;border-radius:3px;margin-left:-7px;background:linear-gradient(180deg,#fff7d6,#c9922a 50%,#8a5a12 52%,#fff0b8);border:1px solid #fff0b8}
+.band input::-moz-range-thumb{width:18px;height:10px;border-radius:3px;background:linear-gradient(180deg,#fff7d6,#c9922a 50%,#8a5a12 52%,#fff0b8);border:1px solid #fff0b8}
+#list .bpm{color:var(--gold);font-style:normal;font-weight:700;margin-left:4px}
+.dkc{grid-column:1/-1;display:grid;grid-template-columns:64px 1fr;gap:8px}
+.dkc .ctl{min-height:42px}
+.dkp{font-size:22px}
+.dkp.on{background:linear-gradient(180deg,#fff7d6,#f2c14e 45%,#c9922a 55%,#fff0b8);color:#2a1a00;border-color:#fff0b8}
+.dkb{grid-column:1/-1;min-height:40px}
+.dkb.on{background:linear-gradient(180deg,#fff7d6,#f2c14e 45%,#c9922a 55%,#fff0b8);color:#2a1a00;border-color:#fff0b8}
+.bas{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border-radius:12px;background:rgba(242,193,78,.1);border:1px solid var(--gold2);font-size:13px}
+.bas[hidden]{display:none}
+.bas span{color:var(--gold);font-weight:700}
+.bnud{display:flex;gap:6px}
+.bnud .ctl{min-height:36px;padding:4px 12px;font-size:16px}
+.bas label{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--mute)}
+.bas input{flex:1;accent-color:#f2c14e}
+.dk.isbase,.dk.isbase:has(.plat.spin){border-color:#00e5ff;box-shadow:0 0 24px rgba(0,229,255,.25)}
+.dkl li.bse{background:rgba(0,229,255,.15);color:#7fefff}
+.dio{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;background:#07080c;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
+.dio button{border:0;border-radius:999px;padding:7px 6px;background:transparent;color:var(--mute);font:600 12px Montserrat,sans-serif;cursor:pointer;white-space:nowrap}
+.dio button.on{background:linear-gradient(180deg,#fff7d6,#f2c14e 45%,#c9922a 55%,#fff0b8);color:#2a1a00;box-shadow:0 0 10px rgba(242,193,78,.5)}
+.dkg{grid-column:1/-1;list-style:none;margin:0;padding:6px;background:#07080c;border:1px solid var(--line);border-radius:12px}
+.dkg[hidden]{display:none}
+.dkg li{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:8px;font-size:13px}
+.dkg li.gh{color:var(--gold);font-weight:800;font-size:13px}
+.dkg li.on{background:rgba(242,193,78,.18);color:var(--gold)}
+.dkg .n{width:18px;text-align:right;color:var(--mute);flex:none}
+.dkg b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkg em{font-style:normal;color:var(--mute);font-size:12px;flex:none}
+.dkg button{flex:none;width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:#1a1d26;color:var(--ink);cursor:pointer;font-size:11px;padding:0}
+.dkg button:disabled{opacity:.3;cursor:default}
+.dkg button[data-a=go]{color:var(--gold)}
+.dkl li.gsep{cursor:default;color:var(--gold);font-weight:800;font-size:12px;background:rgba(242,193,78,.08)}
+.dkl{grid-column:1/-1;list-style:none;margin:0;padding:4px;max-height:260px;overflow:auto;background:#07080c;border:1px solid #000;border-radius:12px}
+.dkl[hidden]{display:none}
+.dkl li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+.dkl li:hover{background:#1a1d26}
+.dkl li.cur{background:rgba(242,193,78,.18);color:var(--gold)}
+.dkl li .n{width:22px;text-align:right;color:var(--mute);flex:none}
+.dkl li b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkl li em{font-style:normal;color:var(--gold);font-size:12px;flex:none}
+.dkl li.none{cursor:default;color:var(--mute)}
+.eqn{display:block;margin-top:8px;color:var(--mute);font-size:12px}
+</style>
+
+<style>
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:calc(100vh - 120px);min-height:320px}
+@media(max-width:900px){aside{max-height:60vh}}
+.ah{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+.ah h2{margin:0;font:700 18px Cinzel,serif;color:var(--gold);flex:1}
+.ah button{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1a1d26;font-size:14px}
+.ytf{display:flex;gap:8px;margin:10px 12px 0}.ytf input{flex:1;height:44px;border-radius:10px;border:1px solid #6b1d1d;background:#0c0d12;padding:0 12px;font-size:16px}.ytf button{height:44px;padding:0 12px;border-radius:10px;white-space:nowrap}
+li .yt{display:inline-block;background:#e62117;color:#fff;font-size:11px;font-weight:800;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.search{margin:10px 12px 4px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0c0d12;padding:0 12px;font-size:16px}
+ol{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer}
+li:hover{background:#1a1d26}
+li.cur{background:linear-gradient(90deg,rgba(242,193,78,.22),transparent);box-shadow:inset 3px 0 0 var(--gold)}
+li .n{color:var(--mute);font-size:13px;width:2.2em;text-align:right;flex:none}
+li .t{flex:1;overflow:hidden}
+li .t b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li .t i{display:block;font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li .x{flex:none;width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--mute);font-size:18px}
+li .x:hover{color:var(--hot)}
+.none{color:var(--mute);padding:16px;font-size:14px}
+</style>
+<div hidden><span id="count"></span><button id="bClear">Vaciar</button><input id="q" type="search"><ol id="list"></ol></div>
+</main>
+
+<style>
+footer{text-align:center;padding:18px 16px 28px;color:var(--mute);font-size:14px}
+footer a{color:var(--ink);text-decoration:none;font-weight:700;text-shadow:0 1px 3px #000}
+footer a b{display:block;font:900 16px Cinzel,serif;letter-spacing:.06em}
+</style>
+<footer><a href="https://tecnoavanzcommunications.vercel.app" target="_blank" rel="noopener">Esta app fue hecha por <b style="color:#ffd166;text-shadow:0 0 10px rgba(255,209,102,.6),0 2px 4px #000">TECNO AVANZ COMMUNICATIONS</b></a></footer>
+
+<div id="midi" class="mdl" hidden>
+  <div class="mbox">
+    <div class="mhd"><b class="gold">🎛️ Controlador DJ</b><button class="ctl" id="midiClose">Cerrar</button></div>
+    <p class="mtip">Presiona <b>Aprender</b> en una función y luego mueve o presiona el control de tu controlador. Queda guardado.</p>
+    <p id="midiDev" class="mdev"></p>
+    <button class="btn-gold" id="midiConn">Conectar</button>
+    <button class="btn-gold" id="midiQuick" hidden>⚡ Configuración rápida (1 minuto)</button>
+    <div id="midiWiz" class="mwiz" hidden><b id="midiWizT"></b><div><button class="ctl" id="midiSkip">Saltar</button><button class="ctl" id="midiStop">Terminar</button></div></div>
+    <b class="mmh">🔍 Señales del controlador (en vivo)</b>
+    <pre id="midiMon" class="mmon"></pre>
+    <ul id="midiList"></ul>
+    <button class="ctl" id="midiClear">Borrar todas las asignaciones</button>
+  </div>
+</div>
+<style>
+.mdl{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px}
+.mdl[hidden]{display:none}
+.mbox{width:min(620px,100%);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--gold2);border-radius:18px;padding:18px;box-shadow:0 20px 60px #000}
+.mhd{display:flex;justify-content:space-between;align-items:center}
+.mhd b{font:900 22px Cinzel,serif}
+.mtip,.mdev{color:var(--mute);font-size:14px;margin:8px 0}
+.mdev{color:var(--ink)}
+#midiConn{padding:10px 20px;border-radius:30px;border:0;font-weight:800;cursor:pointer;margin-bottom:8px}
+#midiConn[hidden],#midiQuick[hidden]{display:none}
+#midiQuick{padding:10px 20px;border-radius:30px;border:0;font-weight:800;cursor:pointer;margin:0 0 8px}
+.mmh{display:block;color:var(--gold);font-size:14px;margin:8px 0 4px}
+.mmon{margin:0 0 10px;padding:10px;min-height:60px;max-height:170px;overflow:auto;background:#07080c;border:1px solid var(--line);border-radius:10px;color:#9fffb5;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+#bMidi.sig{box-shadow:0 0 0 2px #39ff88,0 0 16px #39ff88}
+#dkC{border-color:#7c4dff;background:linear-gradient(180deg,rgba(124,77,255,.14),rgba(124,77,255,.04)),var(--panel)}
+#dkC .gold{background:linear-gradient(180deg,#e9ddff,#a98bff 50%,#7c4dff 55%,#d8c8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.vtag,.htag{display:inline-block;margin-left:6px;font-size:10px;padding:2px 7px;border-radius:999px;vertical-align:middle}
+.vtag{background:rgba(124,77,255,.25);color:#cbb8ff;border:1px solid #7c4dff}
+.htag{background:rgba(57,255,136,.12);color:#9fffb5;border:1px solid rgba(57,255,136,.4)}
+.mwiz{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;border-radius:12px;background:rgba(242,193,78,.18);border:1px solid var(--gold);margin:6px 0 10px}
+.mwiz[hidden]{display:none}
+.mwiz b{font-size:17px;color:var(--gold)}
+#bMidi.on{border-color:var(--gold);color:var(--gold)}
+#midiList{list-style:none;padding:0;margin:6px 0 12px}
+#midiList li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid var(--line)}
+#midiList li span{flex:1}
+#midiList li em{font-style:normal;color:var(--mute);font-size:13px;min-width:150px;text-align:right}
+#midiList li.lrn{background:rgba(242,193,78,.15);border-radius:8px}
+#midiList li.lrn em{color:var(--gold)}
+#midiList li.mg{font:800 14px Cinzel,serif;color:var(--gold);border:0;padding-top:12px}
+#midiList .ctl{padding:5px 10px;min-height:0;font-size:13px}
+#midiList .x{padding:5px 9px}
+</style>
+<div id="help" class="mdl" hidden>
+  <div class="mbox hbox">
+    <div class="mhd"><b class="gold">📖 Conectar pantalla externa</b><button class="ctl" id="helpClose">Cerrar</button></div>
+    <ol class="steps">
+      <li><b>Conecta el cable HDMI</b> de tu laptop a la TV o proyector. Si tu laptop solo tiene USB‑C, usa un adaptador USB‑C a HDMI.</li>
+      <li><b>En la TV, elige la entrada HDMI</b> con el botón <i>Input</i> o <i>Source</i> del control remoto (HDMI 1, HDMI 2…).</li>
+      <li><b>En la laptop presiona Windows + P</b> y elige <b>“Extender”</b>. Así la TV funciona como segunda pantalla (no “Duplicar”).</li>
+      <li><b>La primera vez, da permiso</b> al navegador: <b>Ventanas emergentes</b> y <b>Administrar ventanas</b> → <b>Permitir siempre</b>. Si no aparecen, toca el ícono de la barra de direcciones.</li>
+      <li><b>Con 📺 Auto HDMI en ON</b>, al detectar la TV el video se pasa solo. Si no, toca <b>📺 HDMI</b>.</li>
+      <li><b>Pantalla completa:</b> haz clic en la ventana de la TV y toca <b>⛶ Pantalla completa</b>. Para que nunca se salga, presiona <b>F11</b> en esa ventana.</li>
+    </ol>
+    <b class="mmh">¿Algo no funciona?</b>
+    <ul class="steps fix">
+      <li><b>La TV dice “Sin señal”:</b> revisa la entrada HDMI correcta y que el cable esté bien conectado.</li>
+      <li><b>Se ve lo mismo en las dos pantallas:</b> presiona Windows + P → “Extender”.</li>
+      <li><b>La ventana salió en la laptop:</b> haz clic en ella y presiona Windows + Shift + → para mandarla a la TV.</li>
+      <li><b>No sale la ventana:</b> permite ventanas emergentes para esta página y toca 📺 HDMI.</li>
+      <li><b>El sonido sale por la TV y no por tus bocinas:</b> en Windows, clic al ícono 🔊 de la barra y elige tu controlador o tarjeta de sonido.</li>
+      <li><b>Para regresar el video:</b> toca 📺 HDMI otra vez o “Regresar el video aquí”.</li>
+    </ul>
+  </div>
+</div>
+<div id="lock" class="mdl lock" hidden><div class="mbox lbox"><div class="lic">⛔</div><h2 class="gold">Tu suscripción venció</h2><p id="lockTxt">Para seguir usando PARTY DJ, activa tu suscripción. Tus carpetas, ecualizaciones y marcas siguen guardadas.</p><button class="btn-gold" id="lockPay">💳 Activar mi suscripción</button></div></div>
+<div id="inst" class="mdl" hidden><div class="mbox hbox"><div class="mhd"><b class="gold">💻 Instalar PARTY DJ en tu PC</b><button class="ctl" id="instClose">Cerrar</button></div>
+<ol class="steps"><li>Abre <b>partydj.vercel.app</b> en <b>Chrome</b> o <b>Edge</b>.</li><li>Toca <b>💻 Instalar en mi PC</b> (o el ícono <b>⊕ Instalar</b> a la derecha de la barra de direcciones).</li><li>Confirma con <b>Instalar</b>. Te queda el ícono de PARTY DJ en el escritorio y funciona <b>sin internet</b>.</li></ol>
+<p class="mmh">Si abriste el archivo desde tu carpeta (index.html), la instalación no está disponible: primero ábrela desde la página oficial.</p></div></div>
+<script src="config.js"></script><script src="sub.js"></script>
+<video id="vX" playsinline preload="auto" style="display:none"></video>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<style id="compact">
+/* ===== Una sola pantalla ===== */
+main{grid-template-columns:minmax(0,1fr)!important}
+.hbtn{display:flex;gap:8px;align-items:center}
+.hbtn .ctl{height:34px;font-size:13px;padding:0 12px;white-space:nowrap}
+.steps{margin:6px 0 10px;padding-left:22px;line-height:1.45;font-size:14px}.steps li{margin:6px 0}.steps.fix{list-style:"✔ ";color:var(--ink)}
+.hbox{width:min(760px,100%)}
+.row2{margin-top:6px;flex-wrap:nowrap!important}.row2 .ytf{flex:1;margin:0!important;min-width:200px}
+.ytf{display:flex;gap:6px;margin-top:6px}.ytf input{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);background:#0c0d12;padding:0 10px;font-size:13px}.ytf button{height:34px;border-radius:10px;padding:0 12px;font-size:13px}
+@media (min-width:1000px){
+  body{display:block;overflow-x:hidden}
+  body>header{height:44px}
+  main{height:calc(100vh - 44px)!important}
+  header{max-width:none;padding:6px 12px;flex:none;width:100%;flex-wrap:nowrap!important}
+  header h1{font-size:26px}header small{display:none}
+  main{display:block;max-width:none;width:100%;margin:0;padding:0 12px 8px;min-height:0}
+  main>section{height:100%;grid-template-columns:clamp(170px,14vw,260px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 12px}
+  .ledbar{height:4px;margin:4px 0}
+  .stage,.hold{border-radius:10px}
+  main>section>.deck{margin-top:4px;padding:8px 10px;align-self:start}
+  .deck .now strong{font-size:15px}.deck .seek{margin:4px 0}
+  .deck .row{gap:6px}.deck .ctl{height:36px;min-width:36px;font-size:15px;border-radius:10px;padding:0 8px}.deck .ctl.big{height:42px;min-width:56px}
+  .deck .knob{font-size:13px}.deck .knob input{width:90px}
+  .decks{margin:0;gap:10px;min-height:0;align-self:stretch}
+  .dk{padding:8px 10px;gap:6px 8px;grid-template-columns:48px 1fr;align-content:start;overflow:hidden;position:relative;min-height:0}
+  .dk .plat .ring{width:48px;padding:4px}.dk .disc .lab{font-size:11px}
+  .dkh b{font-size:16px}.dkh .pt{margin:0;font-size:12px}.vtag,.htag{font-size:9px;padding:1px 6px}
+  .dkf label.slot{min-height:32px;padding:4px 10px}.dkf label.slot b{font-size:14px}.dkf label.slot em{font-size:11px;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+  .dkc{grid-template-columns:44px 1fr 1fr 1.2fr;gap:6px}.dkc .ctl{min-height:32px;height:32px;font-size:13px;padding:0 6px;white-space:nowrap}.dkp{font-size:18px!important}
+  .dkc .ctl.on{border-color:var(--gold);color:var(--gold)}
+  .dio{padding:2px}.dio button{padding:4px 6px;font-size:11px}
+  .kns{gap:2px}.kn{gap:1px;font-size:10px}.kn .dial{width:36px;height:36px}.kn i::after{height:10px;width:3px;margin-left:-1.5px}.kn output{font-size:11px}
+  .dk .eqh{padding-top:4px}.dk .eqh small{font-size:11px}.dk select{padding:2px 4px;font-size:12px}
+  .dk .eqb{padding:4px 2px}.band{gap:1px}.band input{height:clamp(44px,calc(100vh - 532px),130px)}.band output{font-size:9px}.band span{font-size:9px}
+  .bas{padding:6px 8px;gap:6px;font-size:12px}.bnud .ctl{min-height:28px;height:28px}
+  .dkc .dkb{grid-column:auto;min-height:32px}
+  .dk{gap:5px 8px}
+  .dk .kns .kn span{line-height:1.1}
+  .deck .row .knob{padding:0 2px}
+  .dkf label.slot{min-height:24px!important;height:26px;padding:0 10px!important}.dkf label.slot b{font-size:13px!important}
+  .deck .ctl{height:32px!important;min-width:32px;font-size:13px!important;padding:0 7px!important}.deck .ctl.big{height:34px!important;min-width:46px}
+  .deck .row{gap:5px!important;flex-wrap:nowrap}.deck .row:first-child{overflow:hidden}
+  main>section>.deck{padding:6px 8px!important}
+  .dkl,.dkg{top:96px!important}
+  /* listas como ventanas flotantes dentro del plato (no empujan nada) */
+  .dkl,.dkg{position:absolute;left:8px;right:8px;top:132px;bottom:8px;z-index:6;max-height:none;box-shadow:0 12px 40px #000;border-color:var(--gold2)}
+}
+.eqn[hidden]{display:none!important}
+.cue{grid-column:1/-1;display:flex;align-items:center;gap:3px;font-size:11px;background:#07080c;border:1px solid var(--line);border-radius:10px;padding:3px}
+.cue button{border:1px solid var(--line);background:#1a1d26;border-radius:7px;height:24px;padding:0 6px;font-size:11px;cursor:pointer;white-space:nowrap}
+.cue button[data-c=in],.cue button[data-c=out]{color:var(--gold)}
+.cue b{min-width:42px;text-align:center;color:var(--mute);font-weight:700}
+.cue.has b{color:#9fffb5}
+.dkg li b{white-space:normal;word-break:break-word}
+/* ===== Colores por función en las perillas ===== */
+.kn[data-k=vr]{--kc:#ff4d8d}.kn[data-k=vo]{--kc:#38c8ff}.kn[data-k=tp]{--kc:#39ff88}.kn[data-k=gv]{--kc:#f2c14e}
+.kn .dial::before{background:conic-gradient(from -135deg,var(--kc) var(--p),#2a2d38 var(--p) 75%,transparent 75%)!important}
+.kn i::after{background:var(--kc)!important;box-shadow:0 0 8px var(--kc)!important}
+.kn span{color:var(--kc);opacity:.75}.kn.act span{color:var(--kc);opacity:1;font-weight:700}
+
+.acc{display:flex;align-items:center;gap:8px;margin-left:auto}
+.brand{font-family:'Cinzel',serif;font-weight:900;font-size:15px;letter-spacing:.06em;text-decoration:none;white-space:nowrap}
+.acc .ctl{height:32px;font-size:13px;padding:0 10px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.led{width:11px;height:11px;border-radius:50%;display:inline-block;background:#555;box-shadow:0 0 6px #000 inset}
+.led.g{background:#2ee66b;box-shadow:0 0 10px #2ee66b}
+.led.y{background:#ffd23f;box-shadow:0 0 12px #ffd23f;animation:blink 1s infinite}
+.led.r{background:#ff3b3b;box-shadow:0 0 12px #ff3b3b;animation:blink .7s infinite}
+.led.x{background:#ff3b3b}
+@keyframes blink{50%{opacity:.15}}
+.lock{z-index:99;background:rgba(5,5,10,.92)}.lbox{text-align:center;max-width:460px}.lic{font-size:54px}.lbox p{color:var(--mute);line-height:1.5}.lbox .btn-gold{height:46px;padding:0 22px;border-radius:12px;font-size:16px;margin-top:6px}
+#cueG{flex:none;width:auto;grid-column:auto;padding:2px 4px;gap:2px}
+#cueG .cd{display:flex;gap:2px;margin-right:4px}
+#cueG .cd button{width:22px;padding:0;color:var(--mute)}#cueG .cd button.on{background:var(--gold);color:#111;font-weight:800}
+.eqh .aeq{margin-left:auto;margin-right:6px;height:24px;border-radius:8px;border:1px solid var(--line);background:#1a1d26;font-size:11px;padding:0 8px;cursor:pointer;color:var(--mute)}
+.eqh .aeq.on{border-color:#b98cff;color:#d9c2ff;box-shadow:0 0 10px rgba(185,140,255,.35)}
+@media (max-width:1250px){.brand{display:none}}
+@media (max-width:1150px){#cueG [data-c$="-"],#cueG [data-c$="+"]{display:none}}
+</style>
+</body>
+</html>

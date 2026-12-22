@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi cuenta · PARTY DJ</title><link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="portal.css"></head>
+<body>
+<header><h1 class="gold">PARTY DJ</h1><span class="mute">· Mi cuenta</span><span class="sp"></span><a class="b" href="index.html" style="display:flex;align-items:center;text-decoration:none">🎛️ Ir a la app</a></header>
+<div class="wrap">
+  <div class="card demo" id="demo" hidden>
+    <h2>🧪 Modo prueba</h2>
+    <p class="mute">Los pagos y el registro aún no están conectados (falta poner las llaves de Stripe y Firebase). Aquí puedes simular el foquito para ver cómo se comporta la app:</p>
+    <div class="row"><button class="b" data-sim="g">🟢 Activa</button><button class="b" data-sim="y">🟡 Faltan 3 días</button><button class="b" data-sim="r">🔴 Vencida (en gracia)</button><button class="b" data-sim="x">⛔ Bloqueada</button><button class="b" data-sim="">Quitar simulación</button></div>
+  </div>
+
+  <div class="card" id="login">
+    <h2>👤 Entra o crea tu cuenta</h2>
+    <p class="mute">Empieza tu prueba gratis de <b id="tdays">7</b> días. Solo te pedimos tu correo.</p>
+    <div class="row"><button class="b btn-gold" id="gBtn">Continuar con Google</button></div>
+    <p class="mute" style="margin:14px 0 6px">o con tu correo (te mandamos un enlace para entrar, sin contraseña):</p>
+    <div class="row"><input id="mail" type="email" placeholder="tucorreo@ejemplo.com"><button class="b" id="mBtn">Enviarme el enlace</button></div>
+    <p id="lmsg" class="mute"></p>
+  </div>
+
+  <div id="me" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><div class="status"><i class="led" id="led"></i><span id="stTxt">—</span></div><button class="b" id="out">Cerrar sesión</button></div>
+      <p class="mute" id="who"></p>
+      <div class="row"><input id="wa" type="tel" placeholder="WhatsApp (opcional) · para soporte y avisos"><button class="b" id="waSave">Guardar</button></div>
+    </div>
+    <div class="card" id="payCard">
+      <h2>💳 Activa tu suscripción</h2>
+      <div class="pay">
+        <div class="opt"><h3>💳 Vincular tarjeta</h3><p>Cobro automático cada mes de <b>$<span id="pUSD">2</span> USD</b>. Para México y el extranjero. Tu foquito siempre en verde.</p><button class="b btn-gold" id="payCardBtn">Vincular tarjeta</button> <button class="b" id="portalBtn" hidden>Cambiar o cancelar tarjeta</button></div>
+        <div class="opt"><h3>🏦 Pago por SPEI</h3><p>Pagas cada mes <b>$<span id="pMXN">39</span> MXN</b> por transferencia desde tu banco (solo México). Se te suman 30 días al confirmarse.</p><button class="b btn-gold" id="paySpeiBtn">Pagar este mes por SPEI</button></div>
+      </div>
+      <p id="pmsg" class="mute"></p>
+    </div>
+  </div>
+
+  <div class="card"><h2>📢 Avisos</h2><div id="avisos"></div></div>
+
+  <div class="card"><h2>📄 Información</h2>
+    <details><summary>Cómo funciona tu suscripción</summary><ul>
+      <li>🟢 Verde: tu suscripción está activa.</li><li>🟡 Amarillo parpadeando: faltan 5 días o menos para que venza (pago por SPEI).</li>
+      <li>🔴 Rojo parpadeando: ya venció; la app sigue funcionando <b>3 días</b> para que pagues.</li><li>⛔ Pasados esos 3 días la app se bloquea hasta que pagues. Tus carpetas, ecualizaciones y marcas no se borran.</li>
+      <li>Con tarjeta vinculada el cobro es automático cada mes. Si el cobro falla, se te avisa en rojo para que actualices tu tarjeta.</li></ul></details>
+    <details><summary>Términos de uso</summary><p>PARTY DJ es un software para reproducir y mezclar tus propios archivos de video y audio. No incluye música ni licencias de reproducción pública: cada usuario es responsable de contar con los derechos o licencias de la música que reproduce en eventos o negocios. La suscripción es mensual, se puede cancelar en cualquier momento y da acceso hasta el final del periodo pagado. No hay reembolsos de periodos ya iniciados.</p></details>
+    <details><summary>Aviso de privacidad</summary><p><b id="resp">TECNO AVANZ COMMUNICATIONS</b> es responsable del tratamiento de tus datos personales. Recabamos tu correo electrónico, tu nombre (si inicias con Google) y, de forma opcional, tu número de WhatsApp, con la finalidad de crear y administrar tu cuenta, gestionar tu suscripción y pagos, darte soporte y enviarte avisos sobre el servicio. Los pagos los procesa Stripe; nosotros no guardamos los datos de tu tarjeta ni de tu cuenta bancaria. No vendemos ni compartimos tus datos con terceros para fines distintos a los aquí descritos. Puedes ejercer tus derechos de acceso, rectificación, cancelación u oposición (ARCO) o pedir que borremos tu cuenta escribiendo a <a id="mailto" href="#">contacto</a>.</p></details>
+    <details><summary>Contacto y soporte</summary><p><a id="waLink" class="b btn-gold" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener">💬 Escríbenos por WhatsApp</a></p></details>
+  </div>
+</div>
+<footer>Esta app fue hecha por <a href="https://tecnoavanzcommunications.vercel.app" target="_blank" rel="noopener" class="gold" style="font-family:Cinzel,serif;font-weight:900">TECNO AVANZ COMMUNICATIONS</a></footer>
+<script src="config.js"></script><script src="sub.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), C = PDJ.C;
+  $('tdays').textContent = C.trialDays; $('pUSD').textContent = C.priceUSD; $('pMXN').textContent = C.priceMXN; $('resp').textContent = C.responsable;
+  $('mailto').href = 'mailto:' + C.email; $('mailto').textContent = C.email; $('waLink').href = 'https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent('Hola, tengo una duda sobre PARTY DJ');
+  $('avisos').innerHTML = (C.avisos || []).map(a => `<p><b>${a.fecha}</b> · ${a.texto}</p>`).join('') || '<p class="mute">Sin avisos por ahora.</p>';
+  const paintSt = u => { const s = PDJ.simGet() ? PDJ.current() : PDJ.status(u); $('led').className = 'led ' + s.c; $('stTxt').textContent = s.label + (s.sim ? ' (simulación)' : ''); $('portalBtn').hidden = !(u && u.plan === 'card') };
+  document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => { PDJ.simSet(b.dataset.sim); paintSt(PDJ.cacheGet()); alert(b.dataset.sim ? 'Simulación aplicada. Regresa a la app para ver el foquito.' : 'Simulación quitada.') });
+  if (!PDJ.ready) { // ---- MODO PRUEBA ----
+    $('demo').hidden = false; $('login').hidden = true; $('me').hidden = false; $('out').hidden = true;
+    $('who').textContent = 'Ejemplo: así verá su cuenta tu suscriptor.'; paintSt(null);
+    ['payCardBtn', 'paySpeiBtn', 'waSave', 'portalBtn'].forEach(id => $(id).onclick = () => { $('pmsg').textContent = 'Disponible en cuanto se conecten Stripe y Firebase.' });
+    return;
+  }
+  PDJ.loadFirebase().then(fb => {
+    const auth = fb.auth(), db = fb.firestore();
+    if (auth.isSignInWithEmailLink(location.href)) { let m = localStorage.getItem('pdj_mail') || prompt('Confirma tu correo'); auth.signInWithEmailLink(m, location.href).then(() => history.replaceState(null, '', 'cuenta.html')).catch(e => $('lmsg').textContent = 'El enlace venció, pide otro.') }
+    $('gBtn').onclick = () => auth.signInWithPopup(new fb.auth.GoogleAuthProvider()).catch(e => $('lmsg').textContent = 'No se pudo entrar: ' + e.message);
+    $('mBtn').onclick = () => { const m = $('mail').value.trim(); if (!m) return; auth.sendSignInLinkToEmail(m, { url: location.origin + '/cuenta.html', handleCodeInApp: true }).then(() => { localStorage.setItem('pdj_mail', m); $('lmsg').textContent = '📩 Listo: revisa tu correo y abre el enlace.' }).catch(e => $('lmsg').textContent = 'Error: ' + e.message) };
+    $('out').onclick = () => auth.signOut();
+    auth.onAuthStateChanged(async user => {
+      $('login').hidden = !!user; $('me').hidden = !user; if (!user) return;
+      $('who').textContent = (user.displayName ? user.displayName + ' · ' : '') + user.email;
+      const ref = db.collection('users').doc(user.uid);
+      let snap = await ref.get();
+      if (!snap.exists) { await ref.set({ email: user.email, name: user.displayName || '', whatsapp: '', plan: 'trial', trialStart: fb.firestore.FieldValue.serverTimestamp() }); snap = await ref.get() }
+      ref.onSnapshot(s => { const u = PDJ.plain(s.data() || {}); PDJ.cacheSet(u); $('wa').value = u.whatsapp || ''; paintSt(u) });
+      $('waSave').onclick = () => ref.update({ whatsapp: $('wa').value.trim() }).then(() => $('pmsg').textContent = '✔ WhatsApp guardado');
+    });
+    const go = method => { $('pmsg').textContent = 'Abriendo el pago seguro…'; PDJ.api('/api/checkout', { method }).then(r => location.href = r.url).catch(e => $('pmsg').textContent = '⚠️ ' + e.message) };
+    $('payCardBtn').onclick = () => go('card'); $('paySpeiBtn').onclick = () => go('spei');
+    $('portalBtn').onclick = () => PDJ.api('/api/portal').then(r => location.href = r.url).catch(e => $('pmsg').textContent = '⚠️ ' + e.message);
+    if (/ok=1/.test(location.search)) $('pmsg').textContent = '✔ Pago recibido. En cuanto Stripe lo confirme, tu foquito se pone en verde (con SPEI puede tardar unos minutos).';
+  }).catch(() => { $('lmsg').textContent = 'Necesitas internet para entrar a tu cuenta.' });
+})();
+</script>
+</body></html>
