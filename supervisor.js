@@ -14,7 +14,7 @@ window.Supervisor = (() => {
   // --- música viva: cada segundo
   function vida() {
     if (!A) return; const s = A.estado();
-    if (s.nx && ['load', 'seek', 'start', 'arm2'].includes(s.nx.st) && performance.now() - s.nx.t > 10000) { if (s.nx.st === 'arm2') s.nx.st = 'ready'; else { nota('fix', 'La siguiente no cargaba: elegí otra'); A.falla(s.nx) } }
+    if (s.nx && ['load', 'seek', 'start', 'arm2'].includes(s.nx.st) && performance.now() - s.nx.t > 8000) { if (s.nx.st === 'arm2') s.nx.st = 'ready'; else { nota('fix', 'La siguiente no cargaba: elegí otra'); A.falla(s.nx) } }
     if (!s.want) { stuck.l = null; sil = 0; return }
     if (s.ac && s.ac.state !== 'running') { s.ac.resume().catch(() => {}); nota('fix', 'El audio se había dormido: lo reactivé') }
     const l = s.curL; if (!l) return; const el = l.el;
@@ -28,7 +28,7 @@ window.Supervisor = (() => {
     if (!s.fading && !l.sy && !l.gl && !s.jog && Math.abs(el.playbackRate - s.dk[l.sd || 0].tp) > .003) { A.tempo(l); nota('fix', 'Regresé la velocidad a la que tienes puesta') }
     // pista atorada
     if (stuck.l !== l || Math.abs(el.currentTime - stuck.c) > .02) stuck = { l, c: el.currentTime, n: 0 };
-    else { stuck.n++; if (stuck.n === 3) { try { el.currentTime += .1 } catch (e) {} el.play().catch(() => {}); nota('fix', 'La pista se trabó: le di un empujón') } if (stuck.n >= 7) { stuck.n = 0; nota('fix', 'La pista no respondió: pasé a la siguiente'); A.siguiente(false) } }
+    else { stuck.n++; if (stuck.n === 2) { try { el.currentTime += .1 } catch (e) {} el.play().catch(() => {}); nota('fix', 'La pista se trabó: le di un empujón') } if (stuck.n >= 4) { stuck.n = 0; nota('fix', 'La pista no respondió: pasé a la siguiente'); A.siguiente(false) } }
     // fader abajo
     if (s.dk[l.sd || 0].fd < .05) { if (Date.now() - warnFd > 20000) { warnFd = Date.now(); A.aviso('El fader del Plato ' + 'AB'[l.sd || 0] + ' está abajo: por eso no se oye') } }
     // silencio largo dentro de la canción
@@ -48,7 +48,7 @@ window.Supervisor = (() => {
   }
   return {
     start(api) { A = api; api.cada(1000, vida); api.cada(100, mezcla); nota('ok', 'Supervisor activo') },
-    mezclaInicia(d) { mixing = { d, min: 1, err: null }; low = 0 },
+    mezclaInicia(d, quedaban, prog, emp) { mixing = { d, min: 1, err: null, emp }; low = 0; if (prog && d < prog - 1.5) nota('ojo', 'Mezcla más corta (' + d.toFixed(0) + ' s): a la canción solo le quedaban ' + Math.max(0, quedaban).toFixed(0) + ' s de música') },
     // lo programado: la mezcla a mano o automática nunca baja del mínimo si la canción alcanza
     duracion(d, prog, max) { const m = Math.min(prog, max); if (d < m - .6) { nota('fix', 'La mezcla iba a durar ' + d.toFixed(1) + ' s: la dejé en ' + m.toFixed(0) + ' s'); return m } return d },
     nota, log: () => log, resumen: () => ({ fixes, okMix, songs, mins: Math.round((Date.now() - tStart) / 60000) }),

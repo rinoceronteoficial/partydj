@@ -15,7 +15,8 @@ function analizar(x, SR) {
     let lp = 0, lh = 0, TA = 0, TL = 0, TH = 0;
     for (let w = 0; w < nw; w++) { let s = 0, sl = 0; for (let i = w * W; i < w * W + W; i++) { const v = x[i]; lp += al * (v - lp); lh += ah * (v - lh); const hp = v - lh; s += v * v; sl += lp * lp; TH += hp * hp } TA += s; TL += sl; e[w] = 10 * Math.log10(s / W + 1e-10); eL[w] = 10 * Math.log10(sl / W + 1e-10) }
     const srt = a => Float32Array.from(a).sort(), pe = srt(e), pl = srt(eL), q = (a, p) => a[Math.min(a.length - 1, Math.floor(a.length * p))];
-    const th = q(pe, .7) - 9, thL = q(pl, .7) - 10, run = 4, dur = x.length / SR, ok = w => e[w] >= th && eL[w] >= thL;
+    { const sm = a => a.map((_, i) => { let s = 0, c = 0; for (let k = i - 1; k <= i + 2; k++) if (k >= 0 && k < nw) { s += a[k]; c++ } return s / c }); e.set(sm(e)); eL.set(sm(eL)) }
+    const th = q(pe, .55) - 4.5, thL = q(pl, .55) - 7, run = 4, dur = x.length / SR, ok = w => e[w] >= th && eL[w] >= thL;
     let s0 = 0, e0 = dur;
     for (let w = 0; w + run < nw; w++) { let g = true; for (let k = 0; k < run; k++) if (!ok(w + k)) { g = false; break } if (g) { s0 = w / 2; break } }
     for (let w = nw - 1; w - run >= 0; w--) { let g = true; for (let k = 0; k < run; k++) if (!ok(w - k)) { g = false; break } if (g) { e0 = (w + 1) / 2; break } }
@@ -158,7 +159,7 @@ const cada = (ms, f) => { subs.push({ ms, f, t: 0 }) };
 const luego = (ms, f) => { if (!clk) { setTimeout(f, ms); return } const id = ++cid; wait.set(id, f); clk.postMessage([id, Math.max(0, ms)]) };
 
 // ---------- Memoria: cada canción se analiza una sola vez ----------
-const VER = 3; let dbP = null;
+const VER = 4; let dbP = null;
 const db = () => dbP || (dbP = new Promise(ok => { try { const r = indexedDB.open('pdj_motor', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null) } catch (e) { ok(null) } }));
 const leer = async k => { const d = await db(); if (!d) return null; return new Promise(ok => { const r = d.transaction('a').objectStore('a').get(k); r.onsuccess = () => ok(r.result && r.result.v === VER ? r.result : null); r.onerror = () => ok(null) }) };
 const guardar = async (k, v) => { const d = await db(); if (d) try { d.transaction('a', 'readwrite').objectStore('a').put(v, k) } catch (e) {} };

@@ -144,7 +144,7 @@ function audioInit() {
       vx.side.connect(oL); vx.side.connect(inv); inv.connect(oR);
       oL.connect(mrg, 0, 0); oR.connect(mrg, 0, 1); mrg.connect(vx.wet);
       pre.connect(vx.dry);
-      vx.dry.connect(l.ag); vx.wet.connect(l.ag); l.vx = vx;
+      l.dg = G(1); vx.dry.connect(l.dg); vx.wet.connect(l.dg); l.dg.connect(l.ag); l.scIn = pre; l.vx = vx;
       l.ml = F('lowshelf', 220); l.ml.gain.value = 0; // corte de bajos durante la mezcla
       l.ag.connect(l.fv); l.fv.connect(l.xg); l.xg.connect(l.ml);
       let node = l.ml;
@@ -152,7 +152,7 @@ function audioInit() {
       node.connect(comp);
       l.fv.gain.value = 0; l.el.volume = 1; l.lv = null; l.xv = l.env ? l.env.to : l.xv != null ? l.xv : 1; l.env = null; l.xg.gain.value = l.xv; if (l.vb != null) setVol(l, l.vb);
     });
-    autoMode(); L.forEach(l => vocApply(l, true));
+    scrInit(); autoMode(); L.forEach(l => vocApply(l, true));
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch (e) { ac = null }
 }
@@ -238,7 +238,7 @@ PN.forEach((n, d) => {
   };
   $('cu' + n).onclick = () => cueDeck(d); $('sy' + n).onclick = () => $('bRit').click(); $('ld' + n).onclick = () => loadDeck(d);
   $('dkt' + n).onclick = () => { const l = $('dkl' + n), was = l.hidden; closeLists(); l.hidden = !was; dkRender(); listPos(); if (!l.hidden) { const c = l.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' }) } };
-  $('dkl' + n).onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; if (baseD === d) { baseLoad(list[+li.dataset.i]); return } play(+li.dataset.i, true, mixDur()); closeLists() };
+  $('dkl' + n).onclick = e => { if (e.target.closest('[data-sal]')) { closeLists(); return } const li = e.target.closest('li[data-i]'); if (!li) return; if (baseD === d) { baseLoad(list[+li.dataset.i]); return } play(+li.dataset.i, true, mixDur()); closeLists() };
 });
 PN.forEach((n, d) => {
   $('dkb' + n).onclick = () => baseSet(d);
@@ -293,13 +293,13 @@ function grpRender() {
   PN.forEach((n, d) => {
     const s = d + 1, g = grp[s], box = $('dkg' + n), cur = list[idx];
     box.hidden = !g.length || !dkgOpen[d];
-    box.innerHTML = g.length ? `<li class="gh">📂 Carpetas cargadas: ${g.length}</li>` + g.map((x, k) => {
+    box.innerHTML = g.length ? `<li class="sal" data-sal>⬅ Salir</li><li class="gh">📂 Carpetas cargadas: ${g.length}</li>` + g.map((x, k) => {
       const c = list.filter(it => it.gid === x.id && !it.old).length, on = cur && cur.gid === x.id;
       return `<li data-g="${x.id}" class="${on ? 'on' : ''}"><span class="n">${on ? '▶' : k + 1}</span><b title="${esc(x.name)}">${esc(x.name)}</b><em>${c}</em><button data-a="up" data-g="${x.id}" title="Subir" ${k ? '' : 'disabled'}>▲</button><button data-a="dn" data-g="${x.id}" title="Bajar" ${k < g.length - 1 ? '' : 'disabled'}>▼</button><button data-a="go" data-g="${x.id}" title="Tocar esta carpeta ya">▶</button><button data-a="rm" data-g="${x.id}" title="Quitar carpeta">×</button></li>`
     }).join('') : '';
   });
 }
-PN.forEach((n, d) => $('dkg' + n).onclick = e => {
+PN.forEach((n, d) => $('dkg' + n).onclick = e => { if (e.target.closest('[data-sal]')) { closeLists(); return }
   const b = e.target.closest('button[data-a]'); if (!b) { const li = e.target.closest('li[data-g]'); if (li) verCarpeta(d, +li.dataset.g); return }
   const s = d + 1, id = +b.dataset.g, g = grp[s], k = g.findIndex(x => x.id === id); if (k < 0) return;
   if (b.dataset.a === 'up' && k > 0) { [g[k - 1], g[k]] = [g[k], g[k - 1]]; arrange(); render(); toast('Orden actualizado') }
@@ -318,6 +318,7 @@ function dkRender() {
     const rows = list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old && (dkGid[d] == null || it.gid === dkGid[d]));
     let lg = null;
     $('dkl' + n).innerHTML = rows.length ? rows.map(([it, i], k) => (grp[d + 1].length > 1 && it.gid !== lg ? (lg = it.gid, `<li class="gsep">📂 ${esc((grp[d + 1].find(x => x.id === it.gid) || {}).name || '')}</li>`) : '') + `<li data-i="${i}" class="${i === idx ? 'cur' : ''}${it === baseIt ? ' bse' : ''}"><span class="n">${it === baseIt ? '🥁' : i === idx ? '▶' : k + 1}</span><b>${esc(it.name)}</b>${it.bpm ? `<em>🥁 ${it.bpm}</em>` : ''}${trkHas(it) ? '<em title="Tiene su ajuste guardado">💾</em>' : ''}${trkHc(it) ? '<em title="Tiene HOT CUE guardados">📍</em>' : ''}${it.ie || it.oe ? `<em title="Intro ${fmt(it.ie || 0)} · Outro desde ${it.oe ? fmt(it.oe) : 'final'}">✂️</em>` : ''}</li>`).join('') : '<li class="none">Carpeta vacía</li>';
+    $('dkl' + n).insertAdjacentHTML('afterbegin', '<li class="sal" data-sal>⬅ Salir</li>');
   });
   dkTxt();
 }
@@ -486,12 +487,13 @@ const nowA = () => ac && ac.state === 'running' ? ac.currentTime : ac ? ac.curre
 let jogOn = false, want = false, nx = null, tok = 0, lat = .05, errN = 0, vis = null;
 const vL = () => L.filter(l => !l.base);
 const envK = l => l.env ? Math.max(0, Math.min(1, (nowA() - l.env.t0) / l.env.d)) : 1;
-const envAt = (e, k) => e.to > e.from ? e.to * Math.sin(Math.asin(Math.min(1, e.from / e.to)) * (1 - k) + HP * k) : e.to + (e.from - e.to) * Math.cos(k * HP);
+// en mezclas largas las dos canciones conviven: la nueva sube primero y la otra se va después (sin hueco en medio)
+const envAt = (e, k0) => { const k = !e.lar ? k0 : e.to > e.from ? Math.min(1, k0 / .55) : Math.max(0, (k0 - .45) / .55); return e.to > e.from ? e.to * Math.sin(Math.asin(Math.min(1, e.from / e.to)) * (1 - k) + HP * k) : e.to + (e.from - e.to) * Math.cos(k * HP) };
 const envV = l => l.env ? envAt(l.env, envK(l)) : l.xv != null ? l.xv : 1;
 function setX(l, v) { l.env = null; l.xv = v; if (l.xg) { const t = ac.currentTime; l.xg.gain.cancelScheduledValues(t); l.xg.gain.setValueAtTime(v, t) } else setVol(l, l.vb != null ? l.vb : vol) }
-function fadeL(l, to, d) {
-  const from = envV(l), t0 = nowA(), o0 = l.op || 0; d = Math.max(.03, d); l.env = { from, to, t0, d, o0 };
-  if (l.xg) { const g = l.xg.gain, N = 32; g.cancelScheduledValues(t0); g.setValueAtTime(from, t0); for (let i = 1; i <= N; i++) g.linearRampToValueAtTime(envAt(l.env, i / N), t0 + d * i / N) }
+function fadeL(l, to, d, lar) {
+  const from = envV(l), t0 = nowA(), o0 = l.op || 0; d = Math.max(.03, d); l.env = { from, to, t0, d, o0, lar: !!lar };
+  if (l.xg) { const g = l.xg.gain, N = 48; g.cancelScheduledValues(t0); g.setValueAtTime(from, t0); for (let i = 1; i <= N; i++) g.linearRampToValueAtTime(envAt(l.env, i / N), t0 + d * i / N) }
   paintV();
 }
 function bassL(l, to, d, a, z) { // graves: se intercambian poco a poco para que no se empasten dos bajos
@@ -517,15 +519,16 @@ function plan(outL, it, d) {
   const o = outL && outL.it; if (!o || golpe(o, 0) == null || golpe(it, 0) == null) return null;
   const T = (outL.el.playbackRate || 1) / o.g.per, tp = dk[d].tp; let b = null;
   [1, 2, .5].forEach(f => { const r = T * it.g.per / f, e = Math.abs(r / tp - 1); if (!b || e < b.e) b = { f, r, e } });
-  return b.e <= .065 ? b : null;
+  return b.e <= .08 ? b : null;
 }
 function libre() { return vL().find(l => l !== curL && !l.env && !l.el.getAttribute('src')) || null }
 function cancelNx() { if (!nx) return; const l = nx.l; nx = null; if (l && l !== curL) stopL(l) }
 // Pide una canción: se carga y se acomoda en silencio; la que suena sigue intacta hasta que la nueva está lista
 function pedir(o) {
-  if (nx && nx.it === o.it && !nx.same && !o.same && nx.l && nx.st !== 'start') { nx.auto = o.auto; nx.dur = o.dur; nx.cut = o.cut; if (nx.st === 'armed') nx.st = 'ready'; nx.id = ++tok; if (o.now) nx.now = true; return bombea() }
+  if (nx && nx.it === o.it && !nx.same && !o.same && nx.l) { nx.auto = o.auto; nx.dur = o.dur; nx.cut = o.cut; if (o.now) nx.now = true; return entraYa(nx) }
   cancelNx(); nx = Object.assign({ st: 'wait', id: ++tok, t: performance.now(), n: 0 }, o); bombea();
 }
+function entraYa(q) { if (q.st === 'roll') { if (!q.auto) intenta(q, true); return } if (q.st === 'armed' && q.lejos) { q.st = 'ready'; q.id = ++tok } bombea() }
 function bombea() {
   const q = nx; if (!q) return;
   if (q.st === 'wait') {
@@ -540,23 +543,32 @@ function bombea() {
   }
   const l = q.l, el = l.el;
   if (q.st === 'seek' && !el.seeking && el.readyState >= 3) q.st = 'ready';
+  if (q.st === 'roll' && (!curL || curL.el.paused || curL.el.ended)) return entra(q, true);
   if (q.st !== 'ready') return;
   const out = curL && !curL.el.paused && !curL.el.ended && want ? curL : null;
-  if (q.auto && !q.now && !out) return;
+  if (q.auto && !q.now && (!out || !q.go)) return;
   if (!out || q.cut) return arranca(q);
-  if (q.auto && !q.now) { // automático: entra justo donde coincide el compás
-    if (!q.go) return;
-    const p = plan(out, q.it, l.sd); let w = 0; if (p) w = mod(golpe(q.it, q.s0) * p.f - golpe(out.it, out.el.currentTime), 4) * out.it.g.per / (out.el.playbackRate || 1);
-    q.st = 'armed'; const id = q.id; luego(Math.max(0, w - lat) * 1000, () => { if (nx !== q || q.id !== id || q.st !== 'armed') return; if (!want || curL !== out) { q.st = 'ready'; q.go = false; return } arranca(q) }); return;
-  }
-  // a mano: casi al instante, adelantando un poquito la nueva para que caiga en el golpe
-  const p = q.same ? (golpe(q.it, 0) != null ? { f: 1 } : null) : plan(out, q.it, l.sd);
+  const r = out.el.playbackRate || 1, quedan = ((out.el.duration || 1e9) - out.el.currentTime) / r, T = .24 + .15 * q.n, id = q.id;
+  const p = q.same ? (golpe(q.it, 0) != null ? { f: 1, r } : null) : plan(out, q.it, l.sd); q.p = q.same ? null : p;
   if (!p || q.n >= 3) return arranca(q);
-  const T = .22 + .15 * q.n, M = q.same ? 1 : 4, r = out.el.playbackRate || 1, gp = q.it.g.per; q.n++;
-  let db = mod((golpe(out.it, out.el.currentTime + T * r) - golpe(q.it, q.s0) * p.f) / p.f, M / p.f); if (q.same && db > .5) db -= 1; if (q.s0 + db * gp < 0) db += 1;
-  const due = performance.now() + T * 1000, id = q.id; q.st = 'arm2';
-  const list2 = () => { if (nx !== q || q.id !== id) return; const w = due - performance.now() - lat * 1000; if (w < -25) { q.st = 'ready'; bombea(); return } q.st = 'armed'; luego(Math.max(0, w), () => { if (nx === q && q.id === id && q.st === 'armed') arranca(q) }) };
-  el.addEventListener('seeked', list2, { once: true }); el.currentTime = q.s0 + db * gp;
+  const gp = q.it.g.per; let s1, w = 0; q.n++;
+  if (q.same) { let db = mod(golpe(out.it, out.el.currentTime + T * r) - golpe(q.it, q.s0), 1); if (db > .5) db -= 1; if (q.s0 + db * gp < 0) db += 1; s1 = q.s0 + db * gp; q.lejos = false }
+  else { // la nueva arranca callada unos segundos antes, se empata y entra justo en el golpe
+    const auto1 = q.auto && !q.now, pre = Math.min(auto1 ? autoM.on ? 3 : 1.2 : 1, Math.max(.3, quedan - 5)), po = out.it.g.per / r, M = Math.min(4, 4 / p.f);
+    w = T + pre; const go = t => golpe(out.it, out.el.currentTime + t * r); w += mod(-go(w), auto1 && quedan > q.dur + pre + 3 ? 4 : 1) * po;
+    let db = mod(go(w) / p.f - golpe(q.it, q.s0), M); if (db > M / 2 && q.s0 - (M - db) * gp >= 0) db -= M; let sF = q.s0 + db * gp;
+    s1 = sF - (w - T) * p.r; while (s1 < 0) s1 += M * gp; q.lejos = auto1;
+  }
+  const t0 = performance.now(), due = t0 + T * 1000; q.F = t0 + w * 1000; q.st = 'arm2'; q.t = t0;
+  const listo = () => { if (nx !== q || q.id !== id) return; const e = due - performance.now() - lat * 1000; if (e < -25 && q.same) { q.st = 'ready'; bombea(); return } q.st = 'armed'; luego(Math.max(0, e), () => { if (nx === q && q.id === id && q.st === 'armed') arranca(q) }) };
+  el.addEventListener('seeked', listo, { once: true }); el.currentTime = s1;
+}
+// llegó el momento de entrar: solo si los golpes ya van pegados; si no, espera al siguiente golpe
+function intenta(q, ya) {
+  if (nx !== q || q.st !== 'roll') return; const l = q.l, s = l.sy, out = curL, viva = out && !out.el.paused && !out.el.ended;
+  if (viva && s && q.p) { const ok = s.err != null && Math.abs(s.err) < .02 && !s.until, quedan = ((out.el.duration || 1e9) - out.el.currentTime) / (out.el.playbackRate || 1);
+    if (!ok && (q.tr = (q.tr || 0) + 1) <= (q.auto && !q.now ? 6 : 2) && quedan > Math.min(q.dur, 6)) { luego(out.it.g.per * 1000 / (out.el.playbackRate || 1), () => intenta(q)); return } }
+  entra(q, true);
 }
 function falla(q, msg) {
   if (nx === q) { nx = null; if (q.l && q.l !== curL) stopL(q.l) }
@@ -565,18 +577,24 @@ function falla(q, msg) {
   if (!curL || curL.el.ended || curL.el.paused) luego(500, () => { if (!nx && want) next(false) });
 }
 function arranca(q) {
-  q.st = 'start'; q.t = performance.now(); const l = q.l, out = curL && !curL.el.paused && !curL.el.ended ? curL : null, p = out && !q.same ? plan(out, q.it, l.sd) : null;
-  q.p = p; l.el.playbackRate = q.same ? out ? out.el.playbackRate : dk[l.sd].tp : p ? p.r : dk[l.sd].tp; const id = q.id;
+  q.st = 'start'; q.t = performance.now(); const l = q.l, out = curL && !curL.el.paused && !curL.el.ended ? curL : null, id = q.id;
+  if (!out || q.same) q.p = null; else if (!q.p) q.p = plan(out, q.it, l.sd);
+  l.el.playbackRate = q.same ? out ? out.el.playbackRate : dk[l.sd].tp : q.p ? q.p.r : dk[l.sd].tp;
   let pr; try { pr = l.el.play() } catch (e) { pr = Promise.reject(e) }
-  Promise.resolve(pr).then(() => { if (nx === q && q.id === id) entra(q, true); else if (l !== curL && (!nx || nx.l !== l)) stopL(l) },
-    e => { if (nx !== q || q.id !== id) return; if (e && e.name === 'NotAllowedError') { entra(q, false) } else if (e && e.name === 'AbortError') { q.ab = (q.ab || 0) + 1; if (q.ab > 4) falla(q); else q.st = 'ready' } else falla(q) });
+  Promise.resolve(pr).then(() => {
+    if (nx !== q || q.id !== id) { if (l !== curL && (!nx || nx.l !== l)) stopL(l); return }
+    if (!out || q.same || q.cut) { entra(q, true); return }
+    q.st = 'roll'; q.t = performance.now(); if (q.p) l.sy = { out, p: q.p, h: [], t0: q.t, hold: q.t + 200 }; // suena callada mientras se empata
+    luego(Math.max(q.p ? 700 : 250, (q.F || 0) - q.t), () => intenta(q));
+  }, e => { if (nx !== q || q.id !== id) return; if (e && e.name === 'NotAllowedError') { entra(q, false) } else if (e && e.name === 'AbortError') { q.ab = (q.ab || 0) + 1; if (q.ab > 4) falla(q); else q.st = 'ready' } else falla(q) });
 }
 function entra(q, on) { // la nueva ya está sonando (en silencio): ahora sí empieza el cruce
+  if (scr) scrOff(); if (q.l.sc) q.l.sc.port.postMessage({ k: 'nuevo' }); if (!q.same && curL && curL.it && !atras) { hist.push(curL.it); if (hist.length > 60) hist.shift() } if (!q.same) atras = false;
   nx = null; const inn = q.l, it = q.it, out = curL && curL !== inn ? curL : null, vivo = out && !out.el.paused && !out.el.ended, sd = inn.sd, prev = side;
-  want = on; errN = 0; const D = vivo ? Math.max(.12, q.cut ? .15 : q.dur) : .06;
+  want = on; errN = 0; const suena = vivo ? ((out.el.duration || 1e9) - out.el.currentTime) / (out.el.playbackRate || 1) - .15 : 0, D = vivo ? Math.max(.12, q.cut ? .15 : Math.min(q.dur, Math.max(.5, suena))) : .06, lar = vivo && !q.same && D > 3; // siempre la mezcla completa mientras a la otra le quede música
   if (q.same && out) { inn.lv = out.lv; inn.ax = out.ax; inn.eqv = out.eqv; inn.gvv = out.gvv; if (inn.ag) { inn.ag.gain.cancelScheduledValues(ac.currentTime); inn.ag.gain.setValueAtTime(out.ag.gain.value, ac.currentTime) } eqApply(inn); vocApply(inn, true) }
   else {
-    list = list.filter(x => !x.old || x === it); idx = list.indexOf(it); if (idx < 0) { list.push(it); idx = list.length - 1; it.old = true } played.add(it); if (list.every((x, n) => skipI(n) || played.has(x))) { played.clear(); played.add(it); if (list.some((x, n) => !skipI(n) && gKey(x) !== gKey(it))) list.forEach(x => gKey(x) === gKey(it) && played.add(x)) } // vuelta completa: sigue la primera carpeta side = sd;
+    list = list.filter(x => !x.old || x === it); idx = list.indexOf(it); if (idx < 0) { list.push(it); idx = list.length - 1; it.old = true } played.add(it); if (list.every((x, n) => skipI(n) || played.has(x))) { played.clear(); played.add(it); if (list.some((x, n) => !skipI(n) && gKey(x) !== gKey(it))) list.forEach(x => gKey(x) === gKey(it) && played.add(x)) }  /* vuelta completa: sigue la primera carpeta */ side = sd;
     if (inn.ag) { inn.lv = it.lu != null ? it.lu : null; inn.ag.gain.cancelScheduledValues(ac.currentTime); inn.ag.gain.setValueAtTime(auto && it.lu != null ? gainFor(it.lu) : 1, ac.currentTime) }
     const mem = trkLoad(inn, it, sd); inn.ax = aeq[sd] && !mem ? autoEqFor(it) : null; eqApply(inn); vocApply(inn, true);
     ptx(sd).textContent = it.name + (it.bpm ? ' · ' + it.bpm + ' BPM' : ''); PN.forEach((n, k) => plat(k).classList.toggle('spin', k === sd || (vivo && k === prev)));
@@ -584,23 +602,23 @@ function entra(q, on) { // la nueva ya está sonando (en silencio): ahora sí em
   setVol(inn, vol); empty.style.display = 'none'; inn.fx = q.same || !vivo || q.cut ? 'dis' : fxElige(); if (out) out.fxo = out.env ? Math.max(.4, out.op || 0) : 1; curL = inn; it.bad = false;
   vL().forEach(l => { if (l === inn || l === out || !l.el.getAttribute('src')) return; if (l.env) { if ((1 - envK(l)) * l.env.d > 1) fadeL(l, 0, 1) } else stopL(l) });
   const bass = vivo && !q.same && D > 2 && ac; if (inn.ml) { inn.ml.gain.cancelScheduledValues(ac.currentTime); inn.ml.gain.setValueAtTime(0, ac.currentTime) }
-  if (bass) { const a = q.p ? .3 : .25, z = q.p ? .65 : .5; bassL(inn, 0, D, a, z); bassL(out, -24, D, a, z) }
-  if (out) { out.sy = out.gl = null; if (vivo) fadeL(out, 0, D); else stopL(out) }
-  fadeL(inn, 1, D); fading = true; if (vivo && !q.same && !q.cut) Supervisor.mezclaInicia(D); if (autoM.on && dk[sd].fd < .05) { kSet(sd, 'fd', 1); manoFd = 0; Supervisor.nota('fix', 'El fader del Plato ' + PN[sd] + ' estaba abajo: lo subí para que entre la música') }
-  if (q.p) { inn.sy = { out, p: q.p, h: [], t0: performance.now(), hold: performance.now() + 250 }; if (Math.abs(q.p.r / dk[sd].tp - 1) > .004) toast('🎯 Empate: ' + it.bpm + ' → ' + Math.round(it.g.bpm * q.p.r) + ' BPM') }
+  if (bass) { const a = .5, z = .5 + Math.min(.12, .5 / D); bassL(inn, 0, D, a, z); bassL(out, -24, D, a, z) }
+  if (out) { out.sy = out.gl = null; if (vivo) fadeL(out, 0, D, lar); else stopL(out) }
+  fadeL(inn, 1, D, lar); fading = true; if (vivo && !q.same && !q.cut) Supervisor.mezclaInicia(D, suena, q.dur, !!q.p); if (autoM.on && dk[sd].fd < .05) { kSet(sd, 'fd', 1); manoFd = 0; Supervisor.nota('fix', 'El fader del Plato ' + PN[sd] + ' estaba abajo: lo subí para que entre la música') }
+  if (q.p) { if (!inn.sy) inn.sy = { out, p: q.p, h: [], t0: performance.now(), hold: performance.now() + 250 }; inn.sy.oye = true; if (Math.abs(q.p.r / dk[sd].tp - 1) > .004) toast('🎯 Empate: ' + it.bpm + ' → ' + Math.round(it.g.bpm * q.p.r) + ' BPM') }
   $('bPlay').textContent = on ? '❚❚' : '▶'; if (!q.same) head(idx); free(); if (vis) vis();
 }
 // Mantiene los golpes pegados durante la mezcla con empujoncitos de velocidad (nunca saltos)
 function pega(l) {
   const s = l.sy, n = performance.now(); if (!s) return; const o = s.out;
-  if (!o || o.el.paused || !o.env) { suelta(l); return } if (l.el.paused) return;
-  if (s.until) { if (n < s.until) return; s.until = 0; s.hold = n + 250; s.h = []; l.el.playbackRate = s.p.r; return }
+  if (!o || o.el.paused || (l === curL && !o.env)) { suelta(l); return } if (l.el.paused) return;
+  if (s.until) { if (n < s.until) return; s.until = 0; s.err = 0; s.hold = n + 200; s.h = []; l.el.playbackRate = s.p.r; return }
   if (n < s.hold) return;
   const e = mod(golpe(o.it, o.el.currentTime) / s.p.f - golpe(l.it, l.el.currentTime) + .5, 1) - .5; s.h.push(e * l.it.g.per / s.p.r); if (s.h.length < 5) return;
   const m = [...s.h].sort((a, b) => a - b)[2]; s.h.shift(); s.err = m; // + = la nueva va atrasada
   if (!s.med) { s.med = true; if (Math.abs(m) < .15) lat = Math.max(0, Math.min(.25, lat + m * .5)) }
   if (Math.abs(m) < .012) return;
-  const early = n - s.t0 < 2500, adj = Math.max(early ? -.07 : -.025, Math.min(early ? .07 : .025, m / .8)); l.el.playbackRate = s.p.r * (1 + adj); s.until = n + Math.min(4000, Math.abs(m / adj) * 1000 / s.p.r);
+  const early = !s.oye, adj = Math.max(early ? -.08 : -.02, Math.min(early ? .08 : .02, m / .6)); l.el.playbackRate = s.p.r * (1 + adj); s.until = n + Math.min(4000, Math.abs(m / adj) * 1000 / s.p.r);
 }
 function suelta(l) { const s = l.sy; if (!s) return; l.sy = null; l.el.playbackRate = s.p.r; if (Math.abs(s.p.r - dk[l.sd || 0].tp) > .001) l.gl = { a: s.p.r, t: performance.now() } } // regresa suave a su velocidad
 function motorTick() {
@@ -609,7 +627,7 @@ function motorTick() {
     if (l.env && envK(l) >= 1) { const to = l.env.to; if (to) { setX(l, to); show(l, 1); if (l === curL) { fading = false; suelta(l); PN.forEach((n, k) => { if (k !== side) plat(k).classList.remove('spin') }) } } else stopL(l); free() }
     if (l.gl && l === curL) { const k = Math.min(1, (performance.now() - l.gl.t) / 8000); l.el.playbackRate = l.gl.a + (dk[l.sd || 0].tp - l.gl.a) * k; if (k >= 1) l.gl = null }
   });
-  if (curL && curL.sy) pega(curL);
+  if (curL && curL.sy) pega(curL); if (nx && nx.st === 'roll' && nx.l.sy) pega(nx.l);
   if (document.hidden || !fading) paintV();
   bombea();
 }
@@ -619,7 +637,7 @@ function play(i, fade, dur) { audioInit(); { const bl = L.find(l => l.base); if 
 // Salto dentro de la pista sin corte: la misma pista entra ya en el punto nuevo y se mezcla
 const posNow = () => nx && nx.same ? nx.at : timeL(curL)[0];
 function seekMix(t) {
-  if (!curL) return; const [c, d] = timeL(curL); t = Math.max(0, Math.min(d ? d - .5 : t, t));
+  if (!curL) return; const [c, d] = timeL(curL); t = Math.max(0, Math.min(d > 40 ? d - mixDur() - 5 : d ? d - .5 : t, t)); // siempre deja música para mezclar
   if (!curL.it || curL.el.paused || Math.abs(t - c) < 1.5) { cancelNx(); seekL(curL, t); return }
   pedir({ it: curL.it, same: true, at: t, dur: 1.4, now: true });
 }
@@ -643,6 +661,7 @@ async function bpmRun() {
     renderT(); if (curL && curL.it === it) ptx(side).textContent = it.name + (it.bpm ? ' · ' + it.bpm + ' BPM' : '');
     if (nx && nx.auto && rit && !nx.go && curL && curL.it && it !== nx.it && !played.has(it) && it.slot === curL.it.slot && bpmDist(curL.it.bpm, it.bpm) < bpmDist(curL.it.bpm, nx.it.bpm) - .01 && resta() > 15) cancelNx(); // apareció una que combina mejor
     if (nx && nx.auto && !nx.go && rit && curL && curL.it === it && resta() > 15) cancelNx();
+    if (nx && nx.auto && !nx.go && nx.it === it) cancelNx(); // ya se sabe dónde empieza y su ritmo: se vuelve a preparar
     await new Promise(r => luego(40, r));
   }
   bBusy = false;
@@ -670,7 +689,7 @@ function pick() {
   }
   return sig(pool);
 }
-function next(fade, dur) { if (nx && nx.auto) { const q = nx; q.dur = dur || mixDur(); q.cut = !fade; q.now = true; q.auto = false; if (q.st === 'armed') q.st = 'ready'; q.id = ++tok; bombea(); return } const n = pick(); if (n < 0) { stop(); return } play(n, fade, dur) }
+function next(fade, dur) { if (nx && nx.auto) { const q = nx; q.dur = dur || mixDur(); q.cut = !fade; q.now = true; q.auto = false; entraYa(q); return } const n = pick(); if (n < 0) { stop(); return } play(n, fade, dur) }
 function cueDeck(d) { if (curL && side === d) seekMix(entrada(curL.it, d, timeL(curL)[1])); else toast('El Plato ' + PN[d] + ' está en espera: presiona ▶ para que entre con mezcla') }
 function loadDeck(d) { if (!nav.poner()) deckNext(d) }
 function deckNext(d) { // siguiente canción de ese plato
@@ -696,25 +715,62 @@ function tick() {
   if (!d || fading || !want || curL.el.paused || (nx && !nx.auto)) return;
   const it = curL.it, r = curL.el.playbackRate || 1, end = finDe(), ini = Math.min(entrada(it, curL.sd || 0, d), end), rem = (end - c) / r;
   let mx = mixDur(), bar = 0; if (it.g && it.g.per) { bar = 4 * it.g.per / r; mx = Math.max(1, Math.round(mx / bar)) * bar } // compases completos
-  mx = Math.max(.5, Math.min(mx, (end - ini) / r * .35));
+  mx = Math.max(4, Math.min(mx, (d - ini) / r * .35));
   if (!nx && (c > 2 || rem < 40)) { const n = pick(); if (n >= 0) pedir({ it: list[n], auto: true, dur: mx }) }
-  if (nx && nx.auto) {
-    const p = nx.l && nx.it.g ? plan(curL, nx.it, nx.l.sd) : null;
-    if (rem <= mx + (p ? bar : 0) + .1 && !nx.go) { nx.go = true; nx.dur = Supervisor.duracion(Math.max(.5, Math.min(mx, rem - .1)), mx, rem - .1); bombea() }
-    else if (nx.go && nx.st === 'ready') { nx.dur = Math.max(.5, Math.min(mx, rem - .1)); bombea() }
-    if (end < d && c >= end - .1 && nx.st === 'ready') { nx.dur = 1.5; nx.now = true; bombea() }
-  }
+  if (nx && nx.auto && !nx.go && rem <= mx + bar + 3.6) { nx.go = true; nx.dur = mx; bombea() }
 }
 Motor.cada(200, tick);
 L.forEach(l => {
   l.el.addEventListener('ended', () => { if (l === curL && want) { if (nx) { nx.now = true; nx.go = true; nx.cut = true; bombea() } else next(false) } });
   l.el.addEventListener('error', () => { if (!l.el.getAttribute('src')) return; if (nx && nx.l === l) falla(nx); else if (l === curL) { if (l.it) l.it.bad = true; errN++; toast('No se puede reproducir: ' + (l.it ? l.it.name : 'video')); if (nx) { nx.now = true; bombea() } else if (errN <= Math.min(12, list.length)) luego(500, () => { if (l === curL && !nx) next(false) }); else { errN = 0; stop() } } });
 });
+// ---------- Scratch: guarda los últimos segundos de sonido para poder tocarlos despacio, rápido o de reversa ----------
+const SCRSRC = `registerProcessor('pdj-scr', class extends AudioWorkletProcessor {
+  constructor() { super(); this.N = Math.round(sampleRate * 14); this.b = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.r = 0; this.on = false; this.g = 0; this.p = 0; this.t = 0; this.v = 0; this.a = 1 - Math.exp(-1 / (sampleRate * .018));
+    this.port.onmessage = e => { const m = e.data; if (m.k === 'on') { if (!this.on) { this.on = true; if (this.g < .01) { this.p = this.t = this.w - 256; this.v = 0 } } } else if (m.k === 'mv') { this.t = Math.max(this.w - this.r + 4096, Math.min(this.w - 256, this.t + m.d)) } else if (m.k === 'off') this.on = false; else if (m.k === 'nuevo') { this.r = 0; this.on = false } } }
+  process(i, o) { const x = i[0], y = o[0], n = y[0].length, N = this.N, A = x[0], B = x[1] || A;
+    for (let s = 0; s < n; s++) { const k = this.w % N; this.b[0][k] = A ? A[s] : 0; this.b[1][k] = B ? B[s] : 0; this.w++; if (this.r < N - 256) this.r++;
+      this.g += ((this.on ? 1 : 0) - this.g) * .004; if (this.g < .0005) { y[0][s] = 0; if (y[1]) y[1][s] = 0; continue }
+      const lo = this.w - this.r + 512; if (this.t < lo) this.t = lo; const q = this.p; this.p += (this.t - this.p) * this.a; if (this.p < lo) this.p = lo; if (this.p > this.w - 2) this.p = this.w - 2; this.v += (Math.abs(this.p - q) - this.v) * .01;
+      const f = Math.floor(this.p), u = this.p - f, z = this.g * Math.min(1, this.v * 5); for (let c = 0; c < y.length; c++) { const h = this.b[c] || this.b[0], j = ((f % N) + N) % N; y[c][s] = (h[j] * (1 - u) + h[(j + 1) % N] * u) * z } }
+    return true } })`;
+let scrOk = false;
+function scrInit() {
+  if (!ac.audioWorklet) return; const u = URL.createObjectURL(new Blob([SCRSRC], { type: 'application/javascript' }));
+  ac.audioWorklet.addModule(u).then(() => { vL().forEach(l => { l.sc = new AudioWorkletNode(ac, 'pdj-scr', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); l.scIn.connect(l.sc); l.sc.connect(l.ag) }); scrOk = true }).catch(() => {});
+}
+let scr = null; // {l, held, t}
+function scrOn(l) { if (scr && scr.l === l) return; if (scr) scrOff(); scr = { l, held: false, t: performance.now(), t0: performance.now() }; jogOn = true; l.sc.port.postMessage({ k: 'on' }); l.dg.gain.cancelScheduledValues(ac.currentTime); l.dg.gain.setTargetAtTime(0, ac.currentTime, .005) }
+function scrOff() { const s = scr; if (!s) return; scr = null; jogOn = false; s.l.sc.port.postMessage({ k: 'off' }); s.l.dg.gain.cancelScheduledValues(ac.currentTime); s.l.dg.gain.setTargetAtTime(1, ac.currentTime, .006) } // al soltar, la canción sigue donde iría: nunca pierde el ritmo
+Motor.cada(50, () => { const n = performance.now(); if (scr && (scr.l !== curL || !want || (!scr.held && n - scr.t > 170) || n - scr.t > 8000)) scrOff(); if (jogBase != null && n - jogT > 170) { if (jogEl && !jogEl.paused) jogEl.playbackRate = jogBase; jogBase = null; jogOn = !!scr } });
+// Girón rápido: hacia adelante = siguiente pista · hacia atrás = pista anterior
+let jogRev = 512, jogBase = null, jogEl = null, jogT = 0, gz = [], gzFin = 0; try { jogRev = +localStorage.getItem('vdj_jogrev') || 512 } catch (e) {}
+function jogMove(v) {
+  const n = performance.now(); if (!v) return;
+  if (gzFin) { if (n - gzFin < 350) { gzFin = n; return } gzFin = 0 } // el plato sigue girando solo por la inercia: se ignora
+  if (!curL || !curL.it || curL.el.paused || !want) return;
+  if (gz.length && (Math.sign(gz[gz.length - 1][1]) !== Math.sign(v) || n - gz[gz.length - 1][0] > 90)) gz = []; gz.push([n, v]); while (gz.length && n - gz[0][0] > 330) gz.shift();
+  const vu = gz.reduce((a, x) => a + x[1], 0) / jogRev;
+  if (Math.abs(vu) >= .42) { gz = []; gzFin = n; if (scr) scrOff(); if (vu > 0) { toast('⏭ Siguiente pista'); manualNext() } else { toast('⏮ Pista anterior'); anterior() } return }
+  if (fading || (nx && nx.st === 'roll')) return; // durante una mezcla el plato no estorba
+  if (!scrOk) { empuja(vu); return }
+  if (!scr && v > 0 && Math.abs(vu) < .12) { empuja(vu); return } // adelante y despacito: acelera
+  if (!scr && Math.abs(vu) < .004) return;
+  if (jogBase != null) { jogEl.playbackRate = jogBase; jogBase = null }
+  scrOn(curL); scr.t = n; curL.sc.port.postMessage({ k: 'mv', d: v / jogRev * 1.8 * ac.sampleRate }); // una vuelta = 1.8 s, como un disco de 33
+}
+function empuja(vu) { const el = curL.el; if (curL.sy) return; if (curL.gl) { curL.gl = null; el.playbackRate = dk[side].tp } if (jogBase == null || jogEl !== el) { jogBase = el.playbackRate || 1; jogEl = el } jogT = performance.now(); jogOn = true; el.playbackRate = jogBase * (1 + Math.max(-.12, Math.min(.12, vu * 1.3))) }
+function jogToca(d, si) { if (!curL || side !== d || !scrOk) return; if (si) { if (fading || !want || curL.el.paused || (nx && nx.st === 'roll')) return; scrOn(curL); scr.held = true; scr.t = performance.now() } else if (scr) { scr.held = false; scr.t = performance.now() } }
+// Regresa a la canción que de verdad sonó antes
+const hist = [];
+function anterior() { while (hist.length) { const it = hist.pop(), i = list.indexOf(it); if (i >= 0 && !it.old && !it.bad && i !== idx) { atras = true; play(i, true, mixDur()); return } } if (list.length > 1) { atras = true; play(idx > 0 ? idx - 1 : list.length - 1, true, mixDur()) } else seekMix(0) }
+let atras = false;
+
 // ---------- Supervisor (supervisor.js): recibe los controles que necesita para vigilar y corregir ----------
 Supervisor.start({
   cada: (ms, f) => Motor.cada(ms, f), env: envV, salidaDb, aviso: t => toast(t), falla, tempo: tempoApply, quita: l => { if (l !== curL) stopL(l) },
   estado: () => ({ want, nx, curL, L, ac, dk, fading, vol, auto: autoM.on, jog: jogOn, manoFd: performance.now() - manoFd < 60000 && manoFd > 0, nxMano: !!(nx && !nx.auto), nombre: curL && curL.it ? curL.it.name : '' }),
-  siguiente: f => { if (nx) { if (nx.auto) next(f, mixDur()); else if (!f) { nx.now = nx.cut = true; bombea() } return } next(f, mixDur()) },
+  siguiente: f => { if (nx) { if (nx.auto) next(f, mixDur()); else if (!f) { nx.now = nx.cut = true; if (nx.st === 'roll') entra(nx, true); else bombea() } return } next(f, mixDur()) },
   nivel: l => setX(l, 1), fader: (d, v) => { kSet(d, 'fd', v); manoFd = 0 }, apura: () => { if (curL && curL.env) fadeL(curL, 1, 1.5) }, pinta: () => supPaint()
 });
 function supPaint() { const r = Supervisor.resumen(), b = $('bSup'); b.textContent = '🛡️ Supervisor'; b.classList.toggle('on', true); if (!$('sup').hidden) { $('supR').textContent = `${r.songs} canciones · ${r.okMix} mezclas buenas · ${r.fixes} correcciones`; $('supL').innerHTML = Supervisor.log().map(e => `<li class="${e.k}"><i>${{ ok: '✔', fix: '🔧', ojo: '⚠️' }[e.k]}</i><span>${esc(e.x)}</span><em>${e.t}</em></li>`).join('') } }
@@ -728,7 +784,7 @@ $('seek').addEventListener('change', () => { const d = timeL(curL)[1]; if (d) se
 function toggle() {
   if (!curL) { if (list.length) play(idx < 0 ? 0 : idx, false); return }
   if (curL.el.paused || !want) { want = true; audioInit(); curL.el.play().catch(() => {}); $('bPlay').textContent = '❚❚' }
-  else { want = false; if (nx && !nx.auto) cancelNx(); vL().forEach(l => { if (l !== curL && l.env) stopL(l) }); if (curL.sy) suelta(curL); if (curL.ml && ac) { curL.ml.gain.cancelScheduledValues(ac.currentTime); curL.ml.gain.setTargetAtTime(0, ac.currentTime, .1) } if (curL.env) { setX(curL, 1); show(curL, 1); fading = false } curL.el.pause(); $('bPlay').textContent = '▶' }
+  else { want = false; if (nx && (!nx.auto || nx.st !== 'ready')) cancelNx(); vL().forEach(l => { if (l !== curL && l.env) stopL(l) }); if (curL.sy) suelta(curL); if (curL.ml && ac) { curL.ml.gain.cancelScheduledValues(ac.currentTime); curL.ml.gain.setTargetAtTime(0, ac.currentTime, .1) } if (curL.env) { setX(curL, 1); show(curL, 1); fading = false } curL.el.pause(); $('bPlay').textContent = '▶' }
 }
 $('bPlay').onclick = toggle;
 $('bNext').onclick = () => list.length && manualNext();
@@ -848,7 +904,7 @@ const txt = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent
 function uiDecks() {
   PN.forEach((n, d) => {
     const viva = curL && curL.it && side === d, bs = baseD === d && baseIt, pv = !viva && !bs && nx && nx.it && !nx.same ? nx : null, sale = !viva && L.find(l => !l.base && l.it && l.sd === d && l.env && !l.env.to), it = viva ? curL.it : bs ? baseIt : sale ? sale.it : pv ? pv.it : null;
-    txt('pt' + n, viva ? it.name : bs ? '🥁 Base: ' + it.name : sale ? 'Saliendo: ' + it.name : pv ? (pv.st === 'ready' || pv.st === 'armed' ? 'Sigue, ya lista: ' : 'Sigue: ') + it.name : list.some(x => x.slot === d + 1) ? 'En espera' : 'Carga una carpeta para empezar');
+    txt('pt' + n, viva ? it.name : bs ? '🥁 Base: ' + it.name : sale ? 'Saliendo: ' + it.name : pv ? (['ready', 'arm2', 'armed', 'start', 'roll'].includes(pv.st) ? 'Sigue, ya lista: ' : 'Sigue: ') + it.name : list.some(x => x.slot === d + 1) ? 'En espera' : 'Carga una carpeta para empezar');
     const l = viva ? curL : sale || (bs ? L.find(x => x.base) : pv && pv.l), r = l ? l.el.playbackRate || 1 : 1;
     txt('bpm' + n, it ? (it.bpm ? String(Math.round((it.g && it.g.bpm || it.bpm) * r)) : it.bpm === 0 ? '–' : '···') : '–');
     const du = l && l.el.duration || 0; txt('fal' + n, viva || sale ? 'FALTAN' : 'DURA'); txt('rem' + n, viva ? (du ? fmt(Math.max(0, resta())) : '–') : sale ? fmt((1 - envK(sale)) * sale.env.d) : du ? (() => { const [a, z] = trims(it, du); return fmt(z - a) })() : '–');
@@ -874,12 +930,12 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
 {
   const ACT = [
     ['g', 'play', '⏯ Play / Pausa', 'btn'], ['g', 'next', '⏭ Siguiente (mezcla)', 'btn'], ['g', 'prev', '⏮ Anterior', 'btn'],
-    ['g', 'jog', '🌀 Jog: adelantar / regresar', 'rel'], ['g', 'shuf', '🔀 Aleatorio', 'btn'], ['g', 'rit', '🥁 Ritmo', 'btn'], ['g', 'auto', '🎚️ Auto volumen', 'btn'],
+    ['g', 'jog', '🌀 Plato: despacio = scratch · girón = cambiar pista', 'rel'], ['g', 'shuf', '🔀 Aleatorio', 'btn'], ['g', 'rit', '🥁 Ritmo', 'btn'], ['g', 'auto', '🎚️ Auto volumen', 'btn'],
     ['g', 'vol', '🔊 Volumen general', 'abs'], ['g', 'xf', '⏱ Duración de la mezcla', 'abs'], ['g', 'cross', '↔️ Crossfader: hacia A = Plato A · hacia B = Plato B', 'abs'], ['g', 'brw', '🔎 Perilla navegar: buscar canción', 'rel'], ['g', 'brwp', '🔎 Presionar navegar: abrir plato / poner la canción', 'btn'], ['g', 'brwb', '🔎 Regresar a elegir plato (Shift + presionar)', 'btn']
   ];
   ACT.push(['c', 'cfd', 'Volumen del plato (fader de canal)', 'abs'], ['c', 'cflt', 'Filtro: izquierda solo voz · derecha quitar voz', 'abs'], ['c', 'ctp', 'Velocidad', 'abs'], ['c', 'ceqL', 'Graves', 'abs'], ['c', 'ceqM', 'Medios', 'abs'], ['c', 'ceqH', 'Agudos', 'abs']);
   PN.forEach((n, d) => ACT.push(
-    ['p' + d, 'pp' + d, '⏯ Play / Pausa', 'btn'], ['p' + d, 'cu' + d, '⏮ Cue: regresar al inicio', 'btn'], ['p' + d, 'nx' + d, '⏭ Load: siguiente canción del plato', 'btn'], ['p' + d, 'jg' + d, '🌀 Jog: adelantar / regresar', 'rel'], ['p' + d, 'flt' + d, 'Filtro: izq. solo voz · der. quitar voz', 'abs'],
+    ['p' + d, 'pp' + d, '⏯ Play / Pausa', 'btn'], ['p' + d, 'cu' + d, '⏮ Cue: regresar al inicio', 'btn'], ['p' + d, 'nx' + d, '⏭ Load: siguiente canción del plato', 'btn'], ['p' + d, 'jg' + d, '🌀 Plato: despacio = scratch · girón = cambiar pista', 'rel'], ['p' + d, 'flt' + d, 'Filtro: izq. solo voz · der. quitar voz', 'abs'],
     ['p' + d, 'fd' + d, 'Fader de volumen', 'abs'], ['p' + d, 'tr' + d, 'TRIM: nivel de la canción', 'abs'], ['p' + d, 'tp' + d, 'Velocidad (TEMPO)', 'abs'],
     ['p' + d, 'eqL' + d, 'Graves', 'abs'], ['p' + d, 'eqM' + d, 'Medios', 'abs'], ['p' + d, 'eqH' + d, 'Agudos', 'abs'], ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => ['p' + d, 'hc' + d + i, 'HOT CUE ' + i, 'btn'])));
   const GRP = { g: 'General', c: 'Plato que está sonando', p0: 'Plato A (lado izquierdo)', p1: 'Plato B (lado derecho)' };
@@ -888,7 +944,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     { name: 'Roland DJ-202', re: /DJ-?202/i, map: (() => { const m = {}; [0, 1].forEach(o => {
         // lado izquierdo (canal 1) → Plato A · lado derecho (canal 2) → Plato B
         m['n:' + o + ':0'] = 'pp' + o; m['n:' + o + ':1'] = 'cu' + o; m['n:' + o + ':2'] = 'rit'; m['n:' + o + ':3'] = 'rit'; m['c:' + o + ':22'] = 'tr' + o;
-        for (let i = 1; i <= 8; i++) { m['n:' + (4 + o) + ':' + i] = 'hc' + o + i; m['n:' + (4 + o) + ':' + (i + 8)] = 'hx' + o + i }
+        [4, 6].forEach(c => { for (let n = 1; n <= 64; n++) { const q = (n - 1) % 16; m['n:' + (c + o) + ':' + n] = (q < 8 ? 'hc' : 'hx') + o + (q % 8 + 1) } }); // los 8 pads, sin importar el modo encendido
         m['c:' + o + ':9'] = 'tp' + o; m['c:' + o + ':31'] = 'eqL' + o; m['c:' + o + ':30'] = 'eqM' + o; m['c:' + o + ':29'] = 'eqH' + o;
         m['c:' + o + ':26'] = 'flt' + o; m['c:' + o + ':28'] = 'fd' + o; m['c:' + o + ':6'] = 'jg' + o; m['c:' + o + ':33'] = 'jg' + o; m['c:' + o + ':34'] = 'jg' + o });
       m['n:15:2'] = 'nx0'; m['n:15:3'] = 'nx1'; m['c:15:8'] = 'cross'; m['c:15:0'] = 'brw'; m['c:15:1'] = 'brw'; m['n:15:6'] = 'brwp'; m['n:15:65'] = 'brwp'; m['n:15:7'] = 'brwb'; m['n:15:66'] = 'brwb'; return m })() },
@@ -899,11 +955,11 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
       m['c:6:23'] = 'flt0'; m['c:6:24'] = 'flt1'; m['n:6:70'] = 'nx0'; m['n:6:71'] = 'nx1'; m['c:6:31'] = 'cross'; return m })() }
   ];
   let preset = null;
-  let map = {}; try { map = JSON.parse(localStorage.getItem('vdj_midi') || '{}') } catch (e) {}
+  let map = {}; try { map = JSON.parse(localStorage.getItem('vdj_midi') || '{}'); if (localStorage.getItem('vdj_midi_v') !== '24') { map = {}; localStorage.removeItem('vdj_midi'); localStorage.setItem('vdj_midi_v', '24') } } catch (e) {} // las asignaciones de versiones anteriores estorbaban a las nuevas
   const saveMap = () => { try { localStorage.setItem('vdj_midi', JSON.stringify(map)) } catch (e) {} };
-  let access = null, learn = null, lastVal = {}, relMode = {}, jogAcc = 0, jogT, lastKey = null, wiz = null;
+  let access = null, learn = null, lastVal = {}, relMode = {}, lastKey = null, wiz = null;
   let on = false; try { on = localStorage.getItem('vdj_midi_on') === '1' } catch (e) {}
-  const WIZ = [['play', 'Presiona PLAY'], ['next', 'Presiona el botón que quieras para SIGUIENTE (por ejemplo LOAD)'], ['jog', 'Gira la RUEDA (jog)'], ['ctp', 'Mueve el fader de TEMPO'], ['ceqH', 'Gira la perilla de AGUDOS (HI)'], ['ceqM', 'Gira la perilla de MEDIOS (MID)'], ['ceqL', 'Gira la perilla de GRAVES (LOW)'], ['cflt', 'Gira la perilla de FILTRO'], ['cfd', 'Mueve el fader de VOLUMEN del canal']];
+  const WIZ = [['eqH0', 'Gira HI (agudos) del lado IZQUIERDO'], ['eqM0', 'Gira MID (medios) del lado IZQUIERDO'], ['eqL0', 'Gira LOW (graves) del lado IZQUIERDO'], ['flt0', 'Gira FILTER del lado IZQUIERDO'], ['hc01', 'Presiona el PAD 1 del lado IZQUIERDO'], ['eqH1', 'Gira HI (agudos) del lado DERECHO'], ['eqM1', 'Gira MID (medios) del lado DERECHO'], ['eqL1', 'Gira LOW (graves) del lado DERECHO'], ['flt1', 'Gira FILTER del lado DERECHO'], ['hc11', 'Presiona el PAD 1 del lado DERECHO'], ['vuelta', 'Dale UNA vuelta completa y despacio al PLATO izquierdo, y suéltalo']];
   function wizStep() {
     if (!wiz) return;
     if (wiz.i >= WIZ.length) { wiz = null; learn = null; $('midiWiz').hidden = true; toast('¡Listo! Tu controlador quedó configurado'); paint(); return }
@@ -915,50 +971,40 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
   const setRange = (id, f) => { const el = $(id); el.value = +el.min + f * (+el.max - +el.min); el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')) };
   let xSide = null;
   // Perilla navegar: A 📋 → A 📂 → B 📋 → B 📂. Presionar abre; dentro, girar elige y presionar pone la canción con mezcla
-  let brLvl = 0, brP = 0, brSel = -1, brT = -1e9; // nivel 0: elegir botón · 1: canciones · 2: carpetas
+  let brLvl = 0, brP = 0, brSel = -1, brT = -1e9, brIni = null; // brIni: donde abrió la lista; “Salir” queda a un solo paso hacia atrás
+  const brOrd = () => { const a = brLvl === 1 ? deckItems(brD()) : grp[brD() + 1].map(g => g.id), k = Math.max(0, a.indexOf(brIni)); return [...a.slice(0, k), 'X', ...a.slice(k)] };
+  // // nivel 0: elegir botón · 1: canciones · 2: carpetas
   const brD = () => brP >> 1, brC = () => brP & 1, brBt = p => $((p & 1 ? 'dkfo' : 'dkt') + PN[p >> 1]);
   const brPaint = () => { [0, 1, 2, 3].forEach(p => brBt(p).classList.toggle('brs', brLvl === 0 && p === brP && performance.now() - brT < 15000)); document.querySelectorAll('.dkl li.brs,.dkg li.brs').forEach(li => li.classList.remove('brs'));
-    if (brLvl && brSel >= 0) { const li = brLvl === 1 ? $('dkl' + PN[brD()]).querySelector(`li[data-i="${brSel}"]`) : $('dkg' + PN[brD()]).querySelector(`li[data-g="${brSel}"]`); if (li) { li.classList.add('brs'); li.scrollIntoView({ block: 'nearest' }) } } };
+    if (brLvl && (brSel === 'X' || brSel >= 0)) { const li = brSel === 'X' ? $((brLvl === 1 ? 'dkl' : 'dkg') + PN[brD()]).querySelector('.sal') : brLvl === 1 ? $('dkl' + PN[brD()]).querySelector(`li[data-i="${brSel}"]`) : $('dkg' + PN[brD()]).querySelector(`li[data-g="${brSel}"]`); if (li) { li.classList.add('brs'); if (brSel !== 'X') li.scrollIntoView({ block: 'center' }) } } };
   const deckItems = d => list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old && (dkGid[d] == null || it.gid === dkGid[d])).map(([, i]) => i);
   function browse(n) {
     const viejo = performance.now() - brT > 15000; brT = performance.now(); const dir = n > 0 ? 1 : -1;
     if (brLvl === 0) { if (!viejo) brP = (brP + dir + 4) % 4; closeLists(); brPaint(); return }
-    const its = brLvl === 1 ? deckItems(brD()) : grp[brD() + 1].map(g => g.id); if (!its.length) { brBack(); return }
+    const its = brOrd(); if (its.length < 2) { brBack(); return }
     const p = its.indexOf(brSel); brSel = its[Math.max(0, Math.min(its.length - 1, (p < 0 ? 0 : p) + dir))]; brPaint();
   }
   function brAbre() { // lista de canciones con la SIGUIENTE ya elegida
     const d = brD(), its = deckItems(d); $('dkl' + PN[d]).hidden = false; dkRender(); listPos(); brLvl = 1;
-    const k = its.indexOf(idx), pn = nx && nx.it ? its.indexOf(list.indexOf(nx.it)) : -1; brSel = pn >= 0 ? its[pn] : k >= 0 && its.length > 1 ? its[(k + 1) % its.length] : its[0]; brPaint();
+    const k = its.indexOf(idx), pn = nx && nx.it ? its.indexOf(list.indexOf(nx.it)) : -1; brSel = pn >= 0 ? its[pn] : k >= 0 && its.length > 1 ? its[(k + 1) % its.length] : its[0]; brIni = brSel; brPaint();
   }
   function brPush() {
     brT = performance.now(); const d = brD();
     if (brLvl === 0) {
       if (!list.some(it => it.slot === d + 1 && !it.old)) { toast('Plato ' + PN[d] + ' sin canciones: carga una carpeta'); return }
       closeLists(); if (!brC()) { brAbre(); return }
-      dkgOpen[d] = true; grpRender(); dkTxt(); listPos(); brLvl = 2; const c = list[idx], g = grp[d + 1]; brSel = c && g.some(x => x.id === c.gid) ? c.gid : g[0].id; brPaint(); return
+      dkgOpen[d] = true; grpRender(); dkTxt(); listPos(); brLvl = 2; const c = list[idx], g = grp[d + 1]; brSel = c && g.some(x => x.id === c.gid) ? c.gid : g[0].id; brIni = brSel; brPaint(); return
     }
+    if (brSel === 'X') { brLvl = 0; brSel = -1; closeLists(); brPaint(); return }
     if (brLvl === 2) { closeLists(); dkGid[d] = brSel; brAbre(); return }
     brPlay();
   }
-  function brPlay() { if (brLvl !== 1 || brSel < 0 || performance.now() - brT > 30000) return false; const i = brSel, d = brD(); brLvl = 0; brSel = -1; closeLists(); brPaint(); if (curL && i === idx && baseD !== d) { if (!want) toggle(); return true } if (baseD === d) baseLoad(list[i]); else play(i, !!curL, mixDur()); return true }
+  function brPlay() { if (brLvl !== 1 || brSel === 'X' || brSel < 0 || performance.now() - brT > 30000) return false; const i = brSel, d = brD(); brLvl = 0; brSel = -1; closeLists(); brPaint(); if (curL && i === idx && baseD !== d) { if (!want) toggle(); return true } if (baseD === d) baseLoad(list[i]); else play(i, !!curL, mixDur()); return true }
   function brBack() { // un paso atrás; nunca toca la música
     brT = performance.now(); const d = brD(), f = brLvl === 1 && dkGid[d] != null ? dkGid[d] : null; closeLists(); brSel = -1; brLvl = 0;
     if (f != null) { dkgOpen[d] = true; grpRender(); dkTxt(); listPos(); brLvl = 2; brSel = f } brPaint() }
   nav.poner = brPlay; nav.gira = browse; nav.pulsa = brPush; nav.atras = brBack;
-  setInterval(() => { if (brLvl && $('dkl' + PN[brD()]).hidden && !dkgOpen[brD()]) { brLvl = 0; brSel = -1 } if (performance.now() - brT > 30000 && brLvl) { brLvl = 0; brSel = -1 } brPaint() }, 1500);
-  // Jog como en Serato: giro corto = empujar/frenar el ritmo un instante · giro largo = adelantar/regresar con mezcla suave
-  let jogBase = null, jogBend;
-  function jogMove(v) {
-    if (!curL || curL.type !== 'v' || curL.el.paused) return;
-    jogAcc += v; jogOn = true; clearTimeout(jogT);
-    const el = curL.el; if (curL.sy || curL.gl) { curL.sy = curL.gl = null; jogBase = dk[side].tp } if (jogBase == null) jogBase = el.playbackRate || 1;
-    el.playbackRate = jogBase * (1 + Math.max(-.12, Math.min(.12, jogAcc * .012)));
-    jogT = setTimeout(() => {
-      const big = Math.abs(jogAcc) >= 24, amt = jogAcc; jogAcc = 0;
-      if (curL && curL.el === el) el.playbackRate = jogBase; jogBase = null; jogOn = false;
-      if (big && curL) seekMix(posNow() + amt * .25);
-    }, 180);
-  }
+  setInterval(() => { if (brLvl && $('dkl' + PN[brD()]).hidden && !dkgOpen[brD()]) { brLvl = 0; brSel = -1 } if (performance.now() - brT > 20000 && brLvl) { brLvl = 0; brSel = -1; closeLists() } brPaint() }, 1500);
   const flt = (d, v) => kSet(d, 'fl', v * 2 - 1);
   function run(a, v) { // v: 0..1 (abs), +/-n (rel), 1 (btn)
     const hp = /^h([cx])(\d)(\d)$/.exec(a); if (hp) { pad(+hp[2], +hp[3] - 1, hp[1] === 'x'); return }
@@ -980,8 +1026,8 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     else if (a === 'vol') kSet(0, 'ms', v); else if (a === 'xf') setRange('xf', v);
     else if (a === 'jog') jogMove(v);
     else { const d = +a.slice(-1), k = a.slice(0, -1);
-      const c = v > .47 && v < .53 ? .5 : v;
-      if (k === 'fd') kSet(d, 'fd', v); else if (k === 'tr') kSet(d, 'tr', c * 2); else if (k === 'tp') kSet(d, 'tp', v >= .49 && v <= .51 ? 1 : 1 + (v - .5) * .16); // ±8% como la Roland
+      const c = v > .46 && v < .54 ? .5 : v;
+      if (k === 'fd') kSet(d, 'fd', v); else if (k === 'tr') kSet(d, 'tr', c * 2); else if (k === 'tp') kSet(d, 'tp', v >= .49 && v <= .51 ? 1 : 1 + (v - .5) * (preset && /DJ-202/.test(preset.name) ? -.16 : .16)); // ±8% · en la Roland arriba es −
       else kSet(d, { eqL: 'l', eqM: 'm', eqH: 'h' }[k], c * 2 - 1) }
   }
   const mon = [], todas = new Map(); // todas: cada señal distinta que ha mandado el controlador
@@ -995,22 +1041,25 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     mon.unshift(keyName(key) + ' = ' + val + (act ? '  →  ' + ((ACT.find(x => x[1] === act) || [])[2] || act) + (/\d$/.test(act) ? ' (Plato ' + PN[+act.slice(-1)] + ')' : '') : '  →  sin asignar')); mon.length = Math.min(mon.length, 8);
     const y = todas.get(key) || { n: 0, a: 999, b: -1 }; y.n++; y.a = Math.min(y.a, val); y.b = Math.max(y.b, val); y.act = act || ''; todas.set(key, y);
     if (!$('midi').hidden) $('midiMon').textContent = mon.join('\n');
+    if (learn === 'vuelta') { if (t !== 0xB0 || !/^jg/.test(act || '') && val >= 20 && val <= 108 && val !== 64 && !act) { if (t !== 0xB0) return } wiz.acc = (wiz.acc || 0) + Math.abs(val >= 40 && val <= 88 || preset ? val - 64 : val < 64 ? val : val - 128); clearTimeout(wiz.to); wiz.to = setTimeout(() => { if (!wiz || learn !== 'vuelta') return; if (wiz.acc > 40) { jogRev = wiz.acc; try { localStorage.setItem('vdj_jogrev', jogRev) } catch (e) {} } learn = null; wiz.i++; wizStep(); paint() }, 900); return }
     if (learn) {
       if (t === 0x80 || (t === 0x90 && val === 0)) return;
       const lk = (ACT.find(x => x[1] === learn) || [])[3];
-      if (lk !== 'btn' && t !== 0xB0) return; // perillas y jog: solo controles giratorios
+      if (lk !== 'btn' && t !== 0xB0) return; if (lk === 'btn' && t !== 0x90) return; // perillas y jog: solo controles giratorios
       if (lastKey && lastKey.k === key && performance.now() - lastKey.t < 700) return; // mismo control que el paso anterior
       if (wiz && wiz.used.has(key)) return; // en la configuración rápida, cada control se usa una sola vez
       lastKey = { k: key, t: performance.now() };
       Object.keys(map).forEach(a => { if (map[a] === key) delete map[a] });
-      map[learn] = key; saveMap(); toast('Asignado: ' + keyName(key)); learn = null; if (wiz) wiz.used.add(key);
+      map[learn] = key; { const h = /^hc(\d)1$/.exec(learn); if (h && t === 0x90) for (let i = 2; i <= 8; i++) map['hc' + h[1] + i] = 'n:' + ch + ':' + (n + i - 1) } saveMap(); // con el pad 1 se acomodan los otros 7
+      toast('Asignado: ' + keyName(key)); learn = null; if (wiz) wiz.used.add(key);
       if (wiz) { wiz.i++; wizStep() } paint(); return;
     }
     if (!on) return;
+    if (n === 6 && ch < 4 && t !== 0xB0 && preset && /DJ-202/.test(preset.name) && !Object.values(map).includes(key)) { jogToca(ch % 2, t === 0x90 && val > 0); return } // mano puesta en el plato
     const a = Object.keys(map).find(x => map[x] === key) || (preset && preset.map[key]); if (!a) return;
-    const kind = (ACT.find(x => x[1] === a) || [])[3];
+    const kind = /^h[cx]\d\d$/.test(a) ? 'btn' : (ACT.find(x => x[1] === a) || [])[3];
     if (kind === 'btn') { const prev = lastVal[key] || 0; lastVal[key] = t === 0x80 ? 0 : val; if ((t === 0x90 && val > 0) || (t === 0xB0 && val >= 64 && prev < 64)) run(a, 1) }
-    else if (kind === 'rel') { if (t === 0xB0) { if (!(key in relMode)) relMode[key] = val >= 40 && val <= 88 ? 'c' : 't'; run(a, relMode[key] === 'c' ? val - 64 : val < 64 ? val : val - 128) } }
+    else if (kind === 'rel') { if (t === 0xB0) { if (preset && /^jg/.test(a)) relMode[key] = 'c'; if (!(key in relMode)) relMode[key] = val >= 40 && val <= 88 ? 'c' : 't'; run(a, relMode[key] === 'c' ? val - 64 : val < 64 ? val : val - 128) } }
     else if (t === 0xB0) run(a, val / 127);
   }
   // Luces de la Roland: PLAY, CUE, SYNC y pads guardados
@@ -1023,6 +1072,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     const names = [];
     access.inputs.forEach(i => { i.onmidimessage = onMsg; names.push(i.name); const p = PRESETS.find(p => p.re.test(i.name || '')); if (p) preset = p });
     outs = preset ? [...access.outputs.values()].filter(o => preset.re.test(o.name || '')) : []; Object.keys(luz).forEach(k => delete luz[k]);
+    if (access.sysexEnabled && preset && /DJ-202/.test(preset.name)) outs.forEach(o => { if (o._ini) return; o._ini = true; try { o.send([0xF0, 0, 0x20, 0x7F, 1, 0xF7]) } catch (e) {} }); // le avisa a la Roland que un programa va a usar los pads
     paint();
     const sig = names.join('|');
     if (on && names.length && sig !== hook.sig) toast(preset ? '🎛️ ' + names[0] + ' conectado y listo' : '🎛️ ' + names[0] + ' conectado. Toca ⚙️ → Configuración rápida (1 minuto)');
@@ -1031,7 +1081,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
   async function connect(ask) {
     if (access) return true;
     if (!navigator.requestMIDIAccess) { if (ask) toast('Tu navegador no acepta controladores. Usa Chrome o Edge en PC.'); return false }
-    try { access = await navigator.requestMIDIAccess(); access.onstatechange = hook; hook(); return true }
+    try { access = await (ask ? navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess()) : navigator.permissions.query({ name: 'midi', sysex: true }).then(s => navigator.requestMIDIAccess({ sysex: s.state === 'granted' })).catch(() => navigator.requestMIDIAccess())); access.onstatechange = hook; hook(); return true }
     catch (e) { if (ask) toast('No se pudo conectar el controlador. Revisa que diste permiso.'); return false }
   }
   function paint() {
