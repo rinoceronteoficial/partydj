@@ -98,7 +98,14 @@ function trkLoad(l, it, d) { // al entrar una canción a su plato
   if (typeof kPaint === 'function') kPaint(d);
   return !!s;
 }
-function eqApply(l) { if (!l || !l.eqF) return; const e = l.eqv || eqs[l.sd || 0], x = l.ax, k = dk[l.sd || 0], pd = v => v < 0 ? v * 26 : v * 10; l.eqF.forEach((b, i) => b.gain.setTargetAtTime(Math.max(-30, Math.min(16, e[i] + (x ? x[i] : 0) + pd(i < 4 ? k.l : i < 7 ? k.m : k.h))), ac.currentTime, .03)) }
+// Margen: lo que sube la curva del ecualizador se resta (60 %) antes, para que la salida no llegue apretada
+const MFQ = Float32Array.from({ length: 90 }, (_, i) => 25 * 700 ** (i / 89)), mMg = new Float32Array(90), mPh = new Float32Array(90); let mSon = null;
+function margen(g) {
+  if (!mSon) mSon = EQB.map((f, i) => { const b = ac.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b });
+  const t = new Float32Array(90); mSon.forEach((b, i) => { if (!g[i]) return; b.gain.value = g[i]; b.getFrequencyResponse(MFQ, mMg, mPh); for (let k = 0; k < 90; k++) t[k] += 20 * Math.log10(mMg[k]) });
+  return Math.pow(10, -.6 * Math.max(0, ...t) / 20);
+}
+function eqApply(l) { if (!l || !l.eqF) return; const e = l.eqv || eqs[l.sd || 0], x = l.ax, k = dk[l.sd || 0], pd = v => v < 0 ? v * 26 : v * 10; g = EQB.map((_, i) => Math.max(-30, Math.min(16, e[i] + (x ? x[i] : 0) + pd(i < 4 ? k.l : i < 7 ? k.m : k.h)))); l.eqF.forEach((b, i) => b.gain.setTargetAtTime(g[i], ac.currentTime, .03)); if (l.hd) l.hd.gain.setTargetAtTime(margen(g), ac.currentTime, .03) }
 // Auto EQ: lleva cada canción hacia el balance promedio de tu música (máx ±6 dB); tu ecualizador manual va encima
 let aeq = [true, true]; try { const s = JSON.parse(localStorage.getItem('vdj_aeq') || 'null'); if (s) aeq = s } catch (e) {}
 function autoEqFor(it) {
@@ -118,7 +125,7 @@ function audioInit() {
     comp = ac.createDynamicsCompressor();
     const lim = ac.createDynamicsCompressor();
     lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .1;
-    comp.connect(lim); lim.connect(ac.destination);
+    const baja = ac.createGain(); baja.gain.value = .89; comp.connect(baja); baja.connect(lim); lim.connect(ac.destination);
     outAn = ac.createAnalyser(); outAn.fftSize = 2048; lim.connect(outAn);
     L.forEach(l => {
       if (l.type !== 'v') return;
@@ -147,12 +154,12 @@ function audioInit() {
       l.dg = G(1); vx.dry.connect(l.dg); vx.wet.connect(l.dg); l.dg.connect(l.ag); l.scIn = pre; l.vx = vx;
       l.ml = F('lowshelf', 220); l.ml.gain.value = 0; // corte de bajos durante la mezcla
       l.ag.connect(l.fv); l.fv.connect(l.xg); l.xg.connect(l.ml);
-      let node = l.ml;
+      l.hd = G(1); l.ml.connect(l.hd); let node = l.hd;
       l.eqF = EQB.map((f, i) => { const b = ac.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = eqs[l.sd || 0][i]; node.connect(b); node = b; return b });
       node.connect(comp);
       l.fv.gain.value = 0; l.el.volume = 1; l.lv = null; l.xv = l.env ? l.env.to : l.xv != null ? l.xv : 1; l.env = null; l.xg.gain.value = l.xv; if (l.vb != null) setVol(l, l.vb);
     });
-    scrInit(); autoMode(); L.forEach(l => vocApply(l, true));
+    scrInit(); autoMode(); L.forEach(l => { vocApply(l, true); eqApply(l) });
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch (e) { ac = null }
 }
@@ -230,7 +237,7 @@ PN.forEach((n, d) => {
   $('dkp' + n).onclick = () => {
     if (baseD === d) { toast('Este plato es la base: suena junto con la canción del otro plato'); return }
     if (curL && side === d && list[idx] && list[idx].slot === d + 1) { toggle(); return }
-    const its = list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old);
+    const its = list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old && !it.bad);
     if (!its.length) { toast('Primero carga la Carpeta ' + n); return }
     if (nx && nx.auto && nx.it.slot === d + 1) { next(true, mixDur()); return }
     const n1 = its.find(([, i]) => !played.has(list[i])) || its[0];
@@ -574,6 +581,7 @@ function falla(q, msg) {
   if (nx === q) { nx = null; if (q.l && q.l !== curL) stopL(q.l) }
   if (q.same) return; q.it.bad = true; errN++; toast('No se puede reproducir: ' + q.it.name);
   if (errN > Math.min(12, list.length)) { errN = 0; list.forEach(x => x.bad = false); if (!curL || curL.el.ended) stop(); return }
+  if (q.now && !q.auto) { const m = list.map((x, n) => n).filter(n => list[n].slot === q.it.slot && !skipI(n) && n !== idx), n = m.find(n => !played.has(list[n])) ?? m[0]; if (n != null) { play(n, !q.cut, q.dur); return } } /* la pedida a mano está dañada: sigue otra del mismo plato */
   if (!curL || curL.el.ended || curL.el.paused) luego(500, () => { if (!nx && want) next(false) });
 }
 function arranca(q) {
