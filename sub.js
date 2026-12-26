@@ -11,10 +11,11 @@ window.PDJ = (() => {
     if (plan === 'card' && u.payStatus === 'past_due') { const f = ms(u.failedAt) || now; return now < f + C.graceDays * DAY ? { c: 'r', label: 'Pago rechazado: actualiza tu tarjeta', until: f + C.graceDays * DAY, plan } : { c: 'x', label: 'Bloqueada: el cobro de tu tarjeta no pasó', plan } }
     const until = plan === 'trial' ? ms(u.trialStart) + C.trialDays * DAY : ms(u.until);
     const name = plan === 'trial' ? 'Prueba gratis' : plan === 'spei' ? 'Activa (SPEI)' : 'Activa';
-    if (now < until - C.warnDays * DAY) return { c: 'g', label: name + ' hasta el ' + fecha(until), until, plan };
-    if (now < until) return { c: 'y', label: name + ': faltan ' + Math.ceil((until - now) / DAY) + ' días (vence el ' + fecha(until) + ')', until, plan };
-    if (now < until + C.graceDays * DAY) return { c: 'r', label: 'Venció el ' + fecha(until) + ' · tienes hasta el ' + fecha(until + C.graceDays * DAY) + ' para pagar', until, plan };
-    return { c: 'x', label: 'Vencida el ' + fecha(until), until, plan };
+    const aviso = plan === 'trial' ? C.warnTrial != null ? C.warnTrial : 2 : C.warnDays, gracia = plan === 'trial' ? 0 : C.graceDays; // la prueba no tiene días extra
+    if (now < until - aviso * DAY) return { c: 'g', label: name + ' hasta el ' + fecha(until), until, plan };
+    if (now < until) return { c: 'y', label: name + (until - now <= DAY ? ': falta ' : ': faltan ') + Math.ceil((until - now) / DAY) + (until - now <= DAY ? ' día' : ' días') + ' (vence el ' + fecha(until) + ')', until, plan };
+    if (now < until + gracia * DAY) return { c: 'r', label: 'Venció el ' + fecha(until) + ' · tienes hasta el ' + fecha(until + gracia * DAY) + ' para pagar', until, plan };
+    return { c: 'x', label: (plan === 'trial' ? 'Tu prueba gratis terminó el ' : 'Vencida el ') + fecha(until), until, plan };
   }
   const fecha = t => new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
   const cacheGet = () => { try { return JSON.parse(localStorage.getItem('pdj_sub') || 'null') } catch (e) { return null } };

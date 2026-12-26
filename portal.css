@@ -30,3 +30,5 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 8px;b
 footer{text-align:center;padding:20px;color:var(--mute);font-size:13px}
 .b.btn-gold{background:linear-gradient(180deg,#fff7d6 0%,#ffe08a 18%,#c9922a 42%,#8a5a12 52%,#e7b54a 68%,#fff0b8 86%,#b07a1e 100%);font-weight:800}
 td .b{white-space:nowrap}
+
+[hidden]{display:none!important}.b:disabled{opacity:.5;cursor:default}

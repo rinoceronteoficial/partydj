@@ -9,75 +9,32 @@ let fading = false, seeking = false, played = new Set();
 try { const s = JSON.parse(localStorage.getItem('vdj') || '{}'); if (s.xfade != null) xfade = s.xfade; if (s.vol != null) vol = s.vol; shuffle = !!s.shuffle; if (s.loop != null) loop = s.loop; rit = s.rit != null && s.v15 ? !!s.rit : true; if (s.autoH != null) autoH = !!s.autoH; xfade = Math.max(s.v21 ? 6 : 8, xfade) } catch (e) {}
 const save = () => { try { localStorage.setItem('vdj', JSON.stringify({ xfade, vol, shuffle, loop, auto, eqs, dk, rit, autoH, v15: 1, v21: 1 })) } catch (e) {} };
 
-// ---------- Capas: 3 bandejas de video + 1 de base ----------
+// ---------- Capas: 3 bandejas de video ----------
 const L = [
-  { type: 'v', el: $('vA') }, { type: 'v', el: $('vB') }, { type: 'v', el: $('vC') }, { type: 'v', el: $('vX'), base: true }
+  { type: 'v', el: $('vA') }, { type: 'v', el: $('vB') }, { type: 'v', el: $('vC') }
 ];
 const NP = 2, PN = ['A', 'B'];
 let curL = null, side = 0;
 const plat = k => $('p' + PN[k]);
 const ptx = k => $('pt' + PN[k]);
-// ---------- Base (un plato de fondo en loop, sincronizado al ritmo) ----------
-let baseD = null, baseIt = null, baseVol = .7;
-const isBase = it => baseD != null && it.slot === baseD + 1;
-const skipI = n => list[n].old || list[n].bad || isBase(list[n]);
-function baseRate() {
-  const m = list[idx], b = baseIt; if (!m || !b || !m.bpm || !b.bpm || !curL || curL.type !== 'v') return 1;
-  const target = m.bpm * (curL.el.playbackRate || 1);
-  let best = 1, bd = 9; [1, 2, .5].forEach(f => { const r = target / (b.bpm * f); if (Math.abs(r - 1) < bd) { bd = Math.abs(r - 1); best = r } });
-  return bd > .15 ? 1 : best; // ritmos demasiado distintos: no forzar
-}
-function baseTick() {
-  const bl = L.find(l => l.base); if (!bl || baseD == null || !bl.el.getAttribute('src')) return;
-  const mainOn = !!curL && !pausedL(curL);
-  if (mainOn && bl.el.paused) bl.el.play().catch(() => {});
-  if (!mainOn && !bl.el.paused) bl.el.pause();
-  if (!bl.nudge) { const r = baseRate() * dk[baseD].tp; if (Math.abs(bl.el.playbackRate - r) > .002) bl.el.playbackRate = r }
-  setVol(bl, vol * baseVol);
-  const bs = $('bsy' + PN[baseD]); if (bs) { const m = list[idx]; bs.textContent = !(baseIt && baseIt.bpm && m && m.bpm) ? '🔗 Sync: esperando BPM…' : baseRate() === 1 && bpmDist(m.bpm * (curL && curL.el.playbackRate || 1), baseIt.bpm) > .15 ? `⚠️ Ritmos muy distintos (${baseIt.bpm} vs ${m.bpm}). Elige otra base en 📋` : `🔗 Sync: ${baseIt.bpm} → ${Math.round(baseIt.bpm * bl.el.playbackRate)} BPM` }
-}
-function baseLoad(it) {
-  const bl = L.find(l => l.base); audioInit();
-  baseIt = it; bl.sd = baseD; trkLoad(bl, it, baseD); eqApply(bl); vocApply(bl, true);
-  bl.el.loop = true; bl.el.src = urlOf(it); bl.el.currentTime = 0; try { bl.el.preservesPitch = true } catch (e) {}
-  setVol(bl, vol * baseVol); bl.el.play().catch(() => {});
-  ptx(baseD).textContent = '🥁 Base: ' + it.name + (it.bpm ? ' · ' + it.bpm + ' BPM' : '');
-  render();
-}
-function baseSet(d) {
-  const bl = L.find(l => l.base);
-  if (d == null || baseD === d) { baseD = null; baseIt = null; stopL(bl); paintBase(); render(); toast('Base apagada'); return }
-  const its = list.filter(it => it.slot === d + 1 && !it.old);
-  if (!its.length) { toast('Primero carga la Carpeta ' + PN[d]); return }
-  baseD = d; paintBase();
-  const m = list[idx], cand = its.filter(it => it !== m);
-  const pickB = m && m.bpm ? (cand.filter(it => it.bpm).sort((a, b) => bpmDist(m.bpm, a.bpm) - bpmDist(m.bpm, b.bpm))[0] || cand[0]) : cand[0];
-  baseLoad(pickB || its[0]);
-  if (list[idx] && list[idx].slot === d + 1 && list.some((it, n) => !skipI(n))) toast('Base lista. La canción actual termina y sigue otro plato');
-  else toast('🥁 Plato ' + PN[d] + ' como base. Toca ▶ en otro plato para poner la canción encima');
-}
-function paintBase() {
-  PN.forEach((n, d) => { const on = baseD === d; $('dkb' + n).classList.toggle('on', on); $('dkb' + n).textContent = on ? '🥁 Base ON' : '🥁 Base'; $('bas' + n).hidden = !on; $('dk' + n).classList.toggle('isbase', on) });
-}
-function lights() { const on = !!curL && !pausedL(curL); document.body.classList.toggle('on', on); plat(side).classList.toggle('spin', on); if (baseD != null && baseD !== side) plat(baseD).classList.toggle('spin', on); PN.forEach((n, d) => { const b = $('dkp' + n); if (!b) return; const p = on && side === d; b.textContent = p ? '❚❚' : '▶'; b.classList.toggle('on', p) }) }
-setInterval(lights, 400); setInterval(baseTick, 250);
+const skipI = n => list[n].old || list[n].bad;
+function lights() { const on = !!curL && !pausedL(curL); document.body.classList.toggle('on', on); plat(side).classList.toggle('spin', on); PN.forEach((n, d) => { const b = $('dkp' + n); if (!b) return; const p = on && side === d; b.textContent = p ? '❚❚' : '▶'; b.classList.toggle('on', p) }) }
+setInterval(lights, 400);
 const box = l => l.type === 'v' ? l.el : l.host;
 const show = (l, o) => { l.op = o };
 // ---------- Auto volumen (solo videos propios) ----------
-let ac = null, comp = null, auto = true, outAn = null; const outBuf = new Float32Array(2048);
+let ac = null, comp = null, baja = null, auto = true, outAn = null; const outBuf = new Float32Array(2048);
 function salidaDb() { if (!outAn) return -999; outAn.getFloatTimeDomainData(outBuf); let e = 0; for (const v of outBuf) e += v * v; return 10 * Math.log10(e / 2048 + 1e-12) }
 const EQB = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EQP = { Plano: [0,0,0,0,0,0,0,0,0,0], Bajos: [8,7,5,2,0,0,0,0,0,0], Fiesta: [6,5,3,0,-2,-1,1,3,5,6], Voz: [-3,-2,0,2,4,5,4,2,0,-1], Rock: [5,4,2,-1,-2,-1,2,4,5,5], Brillo: [0,0,0,0,0,1,3,5,6,7], '⭐ Limpio Miguel': [0,9,-10,0,0,0,0,0,10,0] };
 let eqs = [0, 1].map(() => EQP.Plano.slice()); // A, B, C
-let dk = [0, 1].map(() => ({ vr: 0, vo: 0, tp: 1, gv: 1, fd: 1, h: 0, m: 0, l: 0 })); // filtro de voz, velocidad, trim, fader y perillas HI/MID/LOW
+let dk = [0, 1].map(() => ({ fl: 0, tp: 1, gv: 1, fd: 1, h: 0, m: 0, l: 0 })); // filtro, velocidad, trim, fader y perillas HI/MID/LOW
 try { const s = JSON.parse(localStorage.getItem('vdj') || '{}'); if (Array.isArray(s.eqs)) s.eqs.forEach((e, i) => { if (i < NP && Array.isArray(e) && e.length === 10) eqs[i] = e }); if (Array.isArray(s.dk)) s.dk.forEach((d, i) => { if (i < NP && d) Object.assign(dk[i], { tp: Math.max(.84, Math.min(1.16, +d.tp || 1)), gv: d.gv != null ? +d.gv : 1 }) }) } catch (e) {}
-// Voz: separa centro (donde suele ir la voz) y lados del estéreo
-function vocApply(l, now) {
-  if (!l || !l.vx) return;
-  const d = dk[l.sd || 0], v = d.vr, s = d.vo, T = now ? 0 : .06, t = ac.currentTime, set = (p, x) => p.setTargetAtTime(x, t, T);
-  const on = v > .001 || s > .001;
-  set(l.vx.dry.gain, on ? 0 : 1); set(l.vx.wet.gain, on ? 1 : 0);
-  set(l.vx.band.gain, 1 - v); set(l.vx.low.gain, 1 - s); set(l.vx.high.gain, (1 - .5 * v) * (1 - .85 * s)); set(l.vx.side.gain, (1 - s) * (1 + .3 * v));
+// FILTER clásico de DJ: a la izquierda quita agudos, a la derecha quita graves, en medio no toca nada
+function filtro(l, now) {
+  if (!l || !l.ft) return; const v = dk[l.sd || 0].fl, t = ac.currentTime, T = now ? .001 : .025, pon = (b, f) => b.frequency.setTargetAtTime(f, t, T);
+  const lp = v < 0 ? 20000 * Math.pow(160 / 20000, -v) : ac.sampleRate / 2, hp = v > 0 ? 20 * Math.pow(6000 / 20, v) : 0;
+  pon(l.ft[0], lp); pon(l.ft[1], lp); pon(l.ft[2], hp); pon(l.ft[3], hp);
 }
 function tempoApply(l) { if (!l || l.type !== 'v') return; l.sy = l.gl = null; const r = dk[l.sd || 0].tp; l.el.defaultPlaybackRate = r; l.el.playbackRate = r; try { l.el.preservesPitch = true } catch (e) {} }
 // ---------- Memoria por canción: ecualizador y volumen ----------
@@ -87,7 +44,7 @@ const trkKey = it => it && !it.yt ? it.name + '|' + (it.file ? it.file.size : ''
 const trkHas = it => { const k = trkKey(it); return !!(k && trk[k] && trk[k].eq) };
 const trkHc = it => { const k = trkKey(it); return !!(k && trk[k] && trk[k].hc && trk[k].hc.some(x => x != null)) };
 let trkT; function trkStore() { clearTimeout(trkT); trkT = setTimeout(() => { try { localStorage.setItem('vdj_trk', JSON.stringify(trk)) } catch (e) {} }, 400) }
-function deckLayer(d) { return curL && curL.type === 'v' && curL.sd === d && list[idx] ? [curL, list[idx]] : (baseD === d && baseIt ? [L.find(l => l.base), baseIt] : null) }
+function deckLayer(d) { return curL && curL.type === 'v' && curL.sd === d && list[idx] ? [curL, list[idx]] : null }
 function trkSave(d) { if (!defEq) { defEq = eqs.map(e => e.slice()); defGv = dk.map(x => x.gv) } defEq[d] = eqs[d].slice(); defGv[d] = dk[d].gv; const x = deckLayer(d); if (!x) return; const k = trkKey(x[1]); if (!k) return; trk[k] = Object.assign(trk[k] || {}, { eq: eqs[d].slice(), gv: dk[d].gv }); trkStore(); x[0].eqv = eqs[d].slice(); x[0].gvv = dk[d].gv; if (typeof dkRender === 'function') dkRender() }
 function trkLoad(l, it, d) { // al entrar una canción a su plato
   if (!defEq) { defEq = eqs.map(e => e.slice()); defGv = dk.map(x => x.gv) }
@@ -105,7 +62,7 @@ function margen(g) {
   const t = new Float32Array(90); mSon.forEach((b, i) => { if (!g[i]) return; b.gain.value = g[i]; b.getFrequencyResponse(MFQ, mMg, mPh); for (let k = 0; k < 90; k++) t[k] += 20 * Math.log10(mMg[k]) });
   return Math.pow(10, -.6 * Math.max(0, ...t) / 20);
 }
-function eqApply(l) { if (!l || !l.eqF) return; const e = l.eqv || eqs[l.sd || 0], x = l.ax, k = dk[l.sd || 0], pd = v => v < 0 ? v * 26 : v * 10; g = EQB.map((_, i) => Math.max(-30, Math.min(16, e[i] + (x ? x[i] : 0) + pd(i < 4 ? k.l : i < 7 ? k.m : k.h)))); l.eqF.forEach((b, i) => b.gain.setTargetAtTime(g[i], ac.currentTime, .03)); if (l.hd) l.hd.gain.setTargetAtTime(margen(g), ac.currentTime, .03) }
+function eqApply(l) { if (!l || !l.eqF) return; const e = l.eqv || eqs[l.sd || 0], x = l.ax, k = dk[l.sd || 0], pd = v => v < 0 ? v * 26 : v * 10, g = EQB.map((_, i) => Math.max(-30, Math.min(16, e[i] + (x ? x[i] : 0) + pd(i < 4 ? k.l : i < 7 ? k.m : k.h)))); l.eqF.forEach((b, i) => b.gain.setTargetAtTime(g[i], ac.currentTime, .03)); if (l.hd) l.hd.gain.setTargetAtTime(margen(g), ac.currentTime, .03) }
 // Auto EQ: lleva cada canción hacia el balance promedio de tu música (máx ±6 dB); tu ecualizador manual va encima
 let aeq = [true, true]; try { const s = JSON.parse(localStorage.getItem('vdj_aeq') || 'null'); if (s) aeq = s } catch (e) {}
 function autoEqFor(it) {
@@ -125,7 +82,7 @@ function audioInit() {
     comp = ac.createDynamicsCompressor();
     const lim = ac.createDynamicsCompressor();
     lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .1;
-    const baja = ac.createGain(); baja.gain.value = .89; comp.connect(baja); baja.connect(lim); lim.connect(ac.destination);
+    baja = ac.createGain(); baja.gain.value = .89; comp.connect(baja); baja.connect(lim); lim.connect(ac.destination);
     outAn = ac.createAnalyser(); outAn.fftSize = 2048; lim.connect(outAn);
     L.forEach(l => {
       if (l.type !== 'v') return;
@@ -133,39 +90,24 @@ function audioInit() {
       l.an = ac.createAnalyser(); l.an.fftSize = 2048; l.buf = new Float32Array(2048);
       l.ag = ac.createGain(); l.fv = ac.createGain(); l.xg = ac.createGain();
       src.connect(l.an);
-      // red de voz
       const G = v => { const g = ac.createGain(); g.gain.value = v; return g }, F = (type, f) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = .707; return b };
       const pre = G(1); pre.channelCount = 2; pre.channelCountMode = 'explicit'; pre.channelInterpretation = 'speakers';
-      const sp = ac.createChannelSplitter(2), mid = G(1), sideIn = G(1), mrg = ac.createChannelMerger(2), oL = G(1), oR = G(1), inv = G(-1);
-      const vx = { dry: G(1), wet: G(0), low: G(1), band: G(1), high: G(1), side: G(1) };
-      src.connect(pre); pre.connect(sp);
-      const a = G(.5), b = G(.5), c = G(.5), dd = G(-.5);
-      sp.connect(a, 0); sp.connect(b, 1); a.connect(mid); b.connect(mid);
-      sp.connect(c, 0); sp.connect(dd, 1); c.connect(sideIn); dd.connect(sideIn);
-      const ch = (n, ...fs) => { let x = n; fs.forEach(f => { x.connect(f); x = f }); return x };
-      ch(mid, F('lowpass', 170), F('lowpass', 170)).connect(vx.low);
-      ch(mid, F('highpass', 170), F('highpass', 170), F('lowpass', 6500), F('lowpass', 6500)).connect(vx.band);
-      ch(mid, F('highpass', 6500), F('highpass', 6500)).connect(vx.high);
-      sideIn.connect(vx.side);
-      [vx.low, vx.band, vx.high].forEach(g => { g.connect(oL); g.connect(oR) });
-      vx.side.connect(oL); vx.side.connect(inv); inv.connect(oR);
-      oL.connect(mrg, 0, 0); oR.connect(mrg, 0, 1); mrg.connect(vx.wet);
-      pre.connect(vx.dry);
-      l.dg = G(1); vx.dry.connect(l.dg); vx.wet.connect(l.dg); l.dg.connect(l.ag); l.scIn = pre; l.vx = vx;
+      src.connect(pre); l.dg = G(1); pre.connect(l.dg); l.dg.connect(l.ag); l.scIn = pre;
       l.ml = F('lowshelf', 220); l.ml.gain.value = 0; // corte de bajos durante la mezcla
       l.ag.connect(l.fv); l.fv.connect(l.xg); l.xg.connect(l.ml);
-      l.hd = G(1); l.ml.connect(l.hd); let node = l.hd;
+      l.ft = [['lowpass', -5.3], ['lowpass', 3.5], ['highpass', -5.3], ['highpass', 3.5]].map(([t, q]) => { const b = F(t, t === 'lowpass' ? ac.sampleRate / 2 : 0); b.Q.value = q; return b });
+      l.hd = G(1); [l.ml, ...l.ft, l.hd].reduce((a, b) => (a.connect(b), b)); let node = l.hd;
       l.eqF = EQB.map((f, i) => { const b = ac.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = eqs[l.sd || 0][i]; node.connect(b); node = b; return b });
       node.connect(comp);
       l.fv.gain.value = 0; l.el.volume = 1; l.lv = null; l.xv = l.env ? l.env.to : l.xv != null ? l.xv : 1; l.env = null; l.xg.gain.value = l.xv; if (l.vb != null) setVol(l, l.vb);
     });
-    scrInit(); autoMode(); L.forEach(l => { vocApply(l, true); eqApply(l) });
+    scrInit(); autoMode(); L.forEach(l => { filtro(l, true); eqApply(l) });
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch (e) { ac = null }
 }
 function autoMode() {
   if (!comp) return;
-  comp.threshold.value = auto ? -18 : 0; comp.ratio.value = auto ? 3 : 1; comp.knee.value = 8; comp.attack.value = .01; comp.release.value = .25;
+  comp.threshold.value = auto ? -14 : 0; comp.ratio.value = auto ? 2 : 1; comp.knee.value = auto ? 12 : 0; comp.attack.value = .02; comp.release.value = .3; baja.gain.setTargetAtTime(auto ? 1.1 : .89, ac.currentTime, .1); // suave: conserva el golpe del bombo
   L.forEach(l => { if (l.ag) l.ag.gain.setTargetAtTime(auto && l.lv != null ? gainFor(l.lv) : 1, ac.currentTime, .3) });
 }
 const gainFor = lv => Math.max(.25, Math.min(4, Math.pow(10, (TARGET - lv) / 20)));
@@ -188,7 +130,7 @@ Motor.cada(100, autoTick);
 
 function setVol(l, v) { if (l.type === 'v') { v = Math.max(0, Math.min(1, v)); l.vb = v; const g = v * (l.gvv != null ? l.gvv : l.sd != null && dk[l.sd] ? dk[l.sd].gv : 1) * (l.sd != null && dk[l.sd] ? dk[l.sd].fd : 1); if (l.fv) { const p = l.fv.gain, t = ac.currentTime; if (l.el.paused || Math.abs(p.value - g) > .3) { p.cancelScheduledValues(t); p.setValueAtTime(g, t) } else p.setTargetAtTime(g, t, .015) } else l.el.volume = Math.min(1, g * (l.env || l.xv != null ? envV(l) : 1)) } else { l.v = v; try { l.p && l.p.setVolume(Math.round(v * 100)) } catch (e) {} } }
 function stopL(l) {
-  show(l, 0); l.el.pause(); l.el.removeAttribute('src'); l.el.load(); l.lv = null; l.env = l.sy = l.gl = null; l.it = null; l.xv = l.base ? 1 : 0;
+  show(l, 0); l.el.pause(); l.el.removeAttribute('src'); l.el.load(); l.lv = null; l.env = l.sy = l.gl = null; l.it = null; l.xv = 0;
   if (ac && l.ag) { const t = ac.currentTime; [[l.ag, 1], [l.ml, 0], [l.xg, l.xv]].forEach(([n, v]) => { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(v, t) }) }
 }
 function timeL(l) {
@@ -215,19 +157,18 @@ const lbl = f => f >= 1000 ? (f / 1000) + 'k' : f;
 const eqHtml = n => EQB.map(f => `<label class="band"><output>0</output><input type="range" min="-12" max="12" step="1" aria-label="Plato ${n} ${lbl(f)} Hz"><span>${lbl(f)}</span></label>`).join('');
 const knob = (d, k, t, tip) => `<div class="kn" ${d == null ? '' : `data-d="${d}"`} data-k="${k}" title="${tip}"><div class="dial" role="slider" tabindex="0" aria-label="${t}${d == null ? '' : ' ' + PN[d]}"><i></i></div><span>${t}</span></div>`;
 const deckHtml = (n, d) => {
-  const plato = `<div class="pbox"><div class="plat" id="p${n}"><div class="giro"><i></i></div><canvas class="scr" id="scr${n}"></canvas><button class="pfs" data-d="${d}" title="Ver el video en pantalla completa en esta computadora (Esc para regresar)">⛶</button></div></div>`;
+  const plato = `<div class="pbox"><div class="plat" id="p${n}"><div class="giro"><u></u><i></i>${[14, 27, 39, 52, 66, 79, 91].map((g, k) => `<b style="--g:-${g}deg;--k:${k}"></b>`).join("")}</div><canvas class="scr" id="scr${n}"></canvas><button class="pfs" data-d="${d}" title="Ver el video en pantalla completa en esta computadora (Esc para regresar)">⛶</button></div></div>`;
   const tempo = `<div class="tempo" title="Velocidad (doble clic: normal)"><small>VELOCIDAD</small><em>−</em><input type="range" id="tp${n}" min="-16" max="16" step=".5" value="0" aria-label="Velocidad del Plato ${n}"><em>+</em><b id="tpo${n}">+0%</b></div>`;
   return `<section class="dk" id="dk${n}">
   <div class="hd"><b class="pn">PLATO ${n}</b><span class="pt" id="pt${n}">Vacío</span></div>
-  <div class="fl" id="dkc${n}"><label class="cap slot" id="slot${d + 1}"><b>📁</b><em>Cargar carpeta</em><input id="in${d + 1}" type="file" webkitdirectory directory multiple></label><button class="ctl dkt" id="dkt${n}" title="Ver canciones">📋 0</button><button class="ctl dkfo" id="dkfo${n}" title="Carpetas cargadas y su orden">📂 0</button><button class="ctl dkb" id="dkb${n}" title="Usar este plato como base de fondo">🥁 Base</button></div>
+  <div class="fl" id="dkc${n}"><label class="cap slot" id="slot${d + 1}"><b>📁</b><em>Cargar carpeta</em><input id="in${d + 1}" type="file" webkitdirectory directory multiple></label><button class="ctl dkt" id="dkt${n}" title="Ver canciones">📋 0</button><button class="ctl dkfo" id="dkfo${n}" title="Carpetas cargadas y su orden">📂 0</button></div>
   <ol class="dkg" id="dkg${n}" hidden></ol><button class="dkx" id="dkx${n}" hidden title="Cerrar lista">✕</button><ol class="dkl" id="dkl${n}" hidden></ol>
   <div class="mid">${d ? tempo + plato : plato + tempo}</div>
-  <div class="tr"><button class="rnd cue" id="cu${n}" title="Regresar al inicio">CUE</button><button class="rnd play" id="dkp${n}" title="Play / pausa del Plato ${n}">▶</button><button class="rnd sy" id="sy${n}" title="Elegir y empatar canciones del mismo ritmo">SYNC</button>
-    <div class="bas" id="bas${n}" hidden><span id="bsy${n}">🔗 Sync</span><div class="bnud"><button class="ctl" data-n="-1" title="Retrasar un poco la base">⏪</button><button class="ctl" data-n="1" title="Adelantar un poco la base">⏩</button></div><label>Vol. base <input type="range" min="0" max="1" step=".01" class="bvol"></label></div></div>
+  <div class="tr"><button class="rnd cue" id="cu${n}" title="Regresar al inicio">CUE</button><button class="rnd play" id="dkp${n}" title="Play / pausa del Plato ${n}">▶</button><button class="rnd sy" id="sy${n}" title="Elegir y empatar canciones del mismo ritmo">SYNC</button></div>
   <div class="rc"><div class="eqw"><div class="eqh"><button class="ctl aeq" id="aeq${n}" title="Auto EQ: balancea graves y agudos de cada canción">🪄 Auto EQ</button><select class="ctl" id="eqp${n}" aria-label="Ajuste rápido plato ${n}"><option value="">Ajuste…</option>${Object.keys(EQP).map(k => `<option>${k}</option>`).join('')}</select></div><div class="eqb" id="eqb${n}">${eqHtml(n)}</div></div>
     <div class="vo"><div class="rem bp"><small>BPM</small><b id="bpm${n}">–</b></div><div class="rem"><small id="fal${n}">FALTAN</small><b id="rem${n}">–</b></div><div class="pads" id="pads${n}">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-i="${i - 1}" title="Clic: guardar o saltar · Shift + clic o clic derecho: borrar">${i}</button>`).join('')}</div></div></div>
 </section>` };
-const chHtml = (n, d) => `<div class="ch"><button class="ctl ld" id="ld${n}" title="Cargar la canción elegida, o la siguiente, en el Plato ${n}">LOAD ${n}</button>${knob(d, 'tr', 'TRIM', 'Nivel de esta canción (se guarda) · doble clic: normal')}${knob(d, 'h', 'HI', 'Agudos · doble clic: normal')}${knob(d, 'm', 'MID', 'Medios · doble clic: normal')}${knob(d, 'l', 'LOW', 'Graves · doble clic: normal')}${knob(d, 'fl', 'FILTER', 'Izquierda: solo voz · derecha: quitar voz · doble clic: normal')}<div class="fx"><span>SOLO<br>VOZ</span><span>QUITAR<br>VOZ</span></div></div>`;
+const chHtml = (n, d) => `<div class="ch"><button class="ctl ld" id="ld${n}" title="Cargar la canción elegida, o la siguiente, en el Plato ${n}">LOAD ${n}</button>${knob(d, 'tr', 'TRIM', 'Nivel de esta canción (se guarda) · doble clic: normal')}${knob(d, 'h', 'HI', 'Agudos · doble clic: normal')}${knob(d, 'm', 'MID', 'Medios · doble clic: normal')}${knob(d, 'l', 'LOW', 'Graves · doble clic: normal')}${knob(d, 'fl', 'FILTER', 'Izquierda: quita agudos · derecha: quita graves · doble clic: normal. Si parpadea, quedó movido')}<div class="fx"><span>QUITA<br>AGUDOS</span><span>QUITA<br>GRAVES</span></div></div>`;
 const vuHtml = n => `<div class="vu" id="vu${n}">${Array.from({ length: 12 }, (_, i) => `<i class="${i < 1 ? 'r' : i < 3 ? 'y' : 'g'}"></i>`).join('')}</div>`;
 $('decks').innerHTML = deckHtml('A', 0) + `<section class="mx"><div class="top">${chHtml('A', 0)}<div class="cen"><div class="nm"><div class="kn" data-k="nav" title="Gira para moverte, presiona para abrir o poner la canción · clic derecho: regresar"><div class="dial" role="button" tabindex="0" aria-label="Navegar"><i></i></div><span>NAVEGAR</span></div>${knob(null, 'ms', 'MASTER', 'Volumen general')}</div>
   <div class="fds"><div class="fd"><input type="range" id="fdA" min="0" max="1" step=".01" value="1" aria-label="Volumen del Plato A"><b>A</b></div>${vuHtml('A')}${vuHtml('B')}<div class="fd"><input type="range" id="fdB" min="0" max="1" step=".01" value="1" aria-label="Volumen del Plato B"><b>B</b></div></div></div>${chHtml('B', 1)}</div>
@@ -235,7 +176,6 @@ $('decks').innerHTML = deckHtml('A', 0) + `<section class="mx"><div class="top">
 // Play / pausa y lista de tracks de cada plato
 PN.forEach((n, d) => {
   $('dkp' + n).onclick = () => {
-    if (baseD === d) { toast('Este plato es la base: suena junto con la canción del otro plato'); return }
     if (curL && side === d && list[idx] && list[idx].slot === d + 1) { toggle(); return }
     const its = list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old && !it.bad);
     if (!its.length) { toast('Primero carga la Carpeta ' + n); return }
@@ -245,17 +185,7 @@ PN.forEach((n, d) => {
   };
   $('cu' + n).onclick = () => cueDeck(d); $('sy' + n).onclick = () => $('bRit').click(); $('ld' + n).onclick = () => loadDeck(d);
   $('dkt' + n).onclick = () => { const l = $('dkl' + n), was = l.hidden; closeLists(); l.hidden = !was; dkRender(); listPos(); if (!l.hidden) { const c = l.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' }) } };
-  $('dkl' + n).onclick = e => { if (e.target.closest('[data-sal]')) { closeLists(); return } const li = e.target.closest('li[data-i]'); if (!li) return; if (baseD === d) { baseLoad(list[+li.dataset.i]); return } play(+li.dataset.i, true, mixDur()); closeLists() };
-});
-PN.forEach((n, d) => {
-  $('dkb' + n).onclick = () => baseSet(d);
-  const box = $('bas' + n), bl = () => L.find(l => l.base);
-  box.querySelector('.bvol').value = baseVol;
-  box.querySelector('.bvol').oninput = e => { baseVol = +e.target.value; document.querySelectorAll('.bvol').forEach(x => x.value = baseVol) };
-  box.querySelectorAll('.bnud button').forEach(b => {
-    const go = on => { const l = bl(); if (!l || baseD == null) return; if (on) { l.nudge = true; l.el.playbackRate = baseRate() * dk[baseD].tp * (1 + .06 * +b.dataset.n) } else { l.nudge = false } };
-    b.addEventListener('pointerdown', () => go(true)); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => go(false)));
-  });
+  $('dkl' + n).onclick = e => { if (e.target.closest('[data-sal]')) { closeLists(); return } const li = e.target.closest('li[data-i]'); if (!li) return; play(+li.dataset.i, true, mixDur()); closeLists() };
 });
 PN.forEach((n, d) => {
   $('dkfo' + n).onclick = () => { const was = dkgOpen[d]; closeLists(); dkgOpen[d] = !was; grpRender(); dkTxt(); listPos() };
@@ -282,7 +212,7 @@ $('bAutoM').onclick = () => { autoM.on = !autoM.on; autoSave(); toast(autoM.on ?
 autoPaint();
 // ruedita del mouse en ecualizador y deslizadores
 function wheelRange(el) { el.addEventListener('wheel', e => { e.preventDefault(); const st = +el.step || 1; el.value = +el.value + (e.deltaY < 0 ? st : -st); el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')) }, { passive: false }) }
-document.querySelectorAll('.eqb input, .fd input, .tempo input, #xf, .bvol').forEach(wheelRange);
+document.querySelectorAll('.eqb input, .fd input, .tempo input, #xf').forEach(wheelRange);
 // cerrar listas: clic en el encabezado del plato, clic fuera o Esc
 document.addEventListener('click', e => {
   if (e.target.closest('.dkl,.dkg,.fl,.dkx,.ld,[data-k=nav],#midi,#inst,#lock,#sup')) return;
@@ -311,7 +241,7 @@ PN.forEach((n, d) => $('dkg' + n).onclick = e => { if (e.target.closest('[data-s
   const s = d + 1, id = +b.dataset.g, g = grp[s], k = g.findIndex(x => x.id === id); if (k < 0) return;
   if (b.dataset.a === 'up' && k > 0) { [g[k - 1], g[k]] = [g[k], g[k - 1]]; arrange(); render(); toast('Orden actualizado') }
   else if (b.dataset.a === 'dn' && k < g.length - 1) { [g[k + 1], g[k]] = [g[k], g[k + 1]]; arrange(); render(); toast('Orden actualizado') }
-  else if (b.dataset.a === 'go') { const f = list.findIndex(it => it.gid === id && !it.old); if (f >= 0) { if (baseD === d) baseLoad(list[f]); else play(f, true, mixDur()) } }
+  else if (b.dataset.a === 'go') { const f = list.findIndex(it => it.gid === id && !it.old); if (f >= 0) { play(f, true, mixDur()) } }
   else if (b.dataset.a === 'rm') {
     const cur = list[idx];
     list = list.filter(it => { if (it.gid !== id) return true; if (it === cur) { it.old = true; return true } return false }); if (nx && nx.it.gid === id && !nx.same) cancelNx(); free();
@@ -324,15 +254,15 @@ function dkRender() {
   PN.forEach((n, d) => {
     const rows = list.map((it, i) => [it, i]).filter(([it]) => it.slot === d + 1 && !it.old && (dkGid[d] == null || it.gid === dkGid[d]));
     let lg = null;
-    $('dkl' + n).innerHTML = rows.length ? rows.map(([it, i], k) => (grp[d + 1].length > 1 && it.gid !== lg ? (lg = it.gid, `<li class="gsep">📂 ${esc((grp[d + 1].find(x => x.id === it.gid) || {}).name || '')}</li>`) : '') + `<li data-i="${i}" class="${i === idx ? 'cur' : ''}${it === baseIt ? ' bse' : ''}"><span class="n">${it === baseIt ? '🥁' : i === idx ? '▶' : k + 1}</span><b>${esc(it.name)}</b>${it.bpm ? `<em>🥁 ${it.bpm}</em>` : ''}${trkHas(it) ? '<em title="Tiene su ajuste guardado">💾</em>' : ''}${trkHc(it) ? '<em title="Tiene HOT CUE guardados">📍</em>' : ''}${it.ie || it.oe ? `<em title="Intro ${fmt(it.ie || 0)} · Outro desde ${it.oe ? fmt(it.oe) : 'final'}">✂️</em>` : ''}</li>`).join('') : '<li class="none">Carpeta vacía</li>';
+    $('dkl' + n).innerHTML = rows.length ? rows.map(([it, i], k) => (grp[d + 1].length > 1 && it.gid !== lg ? (lg = it.gid, `<li class="gsep">📂 ${esc((grp[d + 1].find(x => x.id === it.gid) || {}).name || '')}</li>`) : '') + `<li data-i="${i}" class="${i === idx ? 'cur' : ''}"><span class="n">${i === idx ? '▶' : k + 1}</span><b>${esc(it.name)}</b>${it.bpm ? `<em>🥁 ${it.bpm}</em>` : ''}${trkHas(it) ? '<em title="Tiene su ajuste guardado">💾</em>' : ''}${trkHc(it) ? '<em title="Tiene HOT CUE guardados">📍</em>' : ''}${it.ie || it.oe ? `<em title="Intro ${fmt(it.ie || 0)} · Outro desde ${it.oe ? fmt(it.oe) : 'final'}">✂️</em>` : ''}</li>`).join('') : '<li class="none">Carpeta vacía</li>';
     $('dkl' + n).insertAdjacentHTML('afterbegin', '<li class="sal" data-sal>⬅ Salir</li>');
   });
   dkTxt();
 }
 // Perillas y faders
 const KD = { tr: [0, 2, 1], h: [-1, 1, 0], m: [-1, 1, 0], l: [-1, 1, 0], fl: [-1, 1, 0], ms: [0, 1, .9] };
-const kGet = (d, k) => k === 'ms' ? vol : k === 'tr' ? dk[d].gv : k === 'fl' ? (dk[d].vr > 0 ? dk[d].vr : -dk[d].vo) : dk[d][k];
-const kShow = (k, v) => k === 'tr' || k === 'ms' ? Math.round(v * 100) + '%' : k === 'fl' ? (v < 0 ? 'Solo voz ' + Math.round(-v * 100) + '%' : v > 0 ? 'Quitar voz ' + Math.round(v * 100) + '%' : 'Normal') : (v > 0 ? '+' : '') + Math.round(v < 0 ? v * 26 : v * 10) + ' dB';
+const kGet = (d, k) => k === 'ms' ? vol : k === 'tr' ? dk[d].gv : k === 'fl' ? dk[d].fl : dk[d][k];
+const kShow = (k, v) => k === 'tr' || k === 'ms' ? Math.round(v * 100) + '%' : k === 'fl' ? (v < 0 ? 'Quita agudos ' + Math.round(-v * 100) + '%' : v > 0 ? 'Quita graves ' + Math.round(v * 100) + '%' : 'Normal') : (v > 0 ? '+' : '') + Math.round(v < 0 ? v * 26 : v * 10) + ' dB';
 function kPaint(d) { document.querySelectorAll('.kn' + (d == null ? '' : `[data-d="${d}"]`)).forEach(el => { const k = el.dataset.k; if (k === 'nav') return; const [a, b, z] = KD[k], v = kGet(+el.dataset.d, k), p = (v - a) / (b - a); el.querySelector('i').style.transform = `rotate(${-135 + p * 270}deg)`; const dl = el.querySelector('.dial'); dl.setAttribute('aria-valuenow', Math.round(v * 100)); dl.setAttribute('aria-valuetext', kShow(k, v)); el.classList.toggle('act', k !== 'ms' && Math.abs(v - z) > .01) });
   PN.forEach((n, i) => { const p = Math.round((dk[i].tp - 1) * 1000) / 10; if (document.activeElement !== $('tp' + n) || +$('tp' + n).value !== p) $('tp' + n).value = p; $('tpo' + n).textContent = (p >= 0 ? '+' : '') + (p % 1 ? p.toFixed(1) : p) + '%'; $('fd' + n).value = dk[i].fd }) }
 const capas = (d, f) => L.forEach(l => { if ((l.sd || 0) === d) f(l) });
@@ -343,8 +273,8 @@ function kSet(d, k, v) {
   if (k === 'tp') { dk[d].tp = Math.abs(v - 1) < .003 ? 1 : Math.max(.84, Math.min(1.16, v)); capas(d, tempoApply); kPaint(d); save(); return }
   if (k === 'fd') { dk[d].fd = Math.max(0, Math.min(1, v)); manoFd = performance.now(); capas(d, l => l.vb != null && setVol(l, l.vb)); kPaint(d); return }
   const [a, b, z] = KD[k]; v = Math.max(a, Math.min(b, v)); if (Math.abs(v - z) < (k === 'fl' ? .1 : .04)) v = z; v = Math.round(v * 100) / 100;
-  if (k === 'tr') { dk[d].gv = v; capas(d, l => { if (l === curL || l.base) l.gvv = v; if (l.vb != null) setVol(l, l.vb) }); trkSave(d); save() }
-  else if (k === 'fl') { dk[d].vr = v > 0 ? v : 0; dk[d].vo = v < 0 ? -v : 0; capas(d, l => vocApply(l)) }
+  if (k === 'tr') { dk[d].gv = v; capas(d, l => { if (l === curL) l.gvv = v; if (l.vb != null) setVol(l, l.vb) }); trkSave(d); save() }
+  else if (k === 'fl') { dk[d].fl = v; capas(d, l => filtro(l)) }
   else { dk[d][k] = v; capas(d, eqApply) }
   kPaint(d);
 }
@@ -411,6 +341,12 @@ function add(files, slot) {
   if (idx < 0 && !(nx && nx.now)) play(list.indexOf(items[0]), false); tvVuelve();
 }
 for (let s = 1; s <= SLOTS; s++) $('in' + s).addEventListener('change', e => { add(e.target.files, s); e.target.value = '' });
+// Con la TV puesta: al escoger la carpeta, la TV regresa sola a pantalla completa
+async function leeDir(h, path, o) { for await (const e of h.values()) { if (e.kind === 'directory') await leeDir(e, path + e.name + '/', o); else if (EXT.test(e.name)) { const f = await e.getFile(); try { Object.defineProperty(f, 'webkitRelativePath', { value: path + e.name }) } catch (x) {} o.push(f) } } return o }
+for (let s = 1; s <= SLOTS; s++) $('slot' + s).addEventListener('click', async e => {
+  porque('se abrió el buscador de carpetas'); if (!tvOn() || !window.showDirectoryPicker || e.target.tagName === 'INPUT') return; e.preventDefault();
+  try { const h = await showDirectoryPicker(); tvFs(); toast('📂 Leyendo ' + h.name + '…'); add(await leeDir(h, h.name + '/', []), s) } catch (x) { if (x.name === 'AbortError') tvVuelve(); else toast('No se pudo abrir esa carpeta. Arrástrala desde el Explorador al plato') }
+});
 // Arrastrar carpetas desde el Explorador directo a un plato (no abre ventana, la TV no sale de pantalla completa)
 async function entriesToFiles(entries) {
   const out = [];
@@ -454,7 +390,7 @@ $('list').addEventListener('click', e => {
 $('bClear').onclick = () => { list = []; idx = -1; [1, 2].forEach(s => grp[s] = []); stop(); render() };
 const urls = new Set();
 function urlOf(it) { if (!it.url) { it.url = URL.createObjectURL(it.file); urls.add(it) } return it.url }
-function free() { urls.forEach(it => { if (it !== baseIt && !L.some(l => l.it === it)) { URL.revokeObjectURL(it.url); it.url = null; urls.delete(it) } }) }
+function free() { urls.forEach(it => { if (!L.some(l => l.it === it)) { URL.revokeObjectURL(it.url); it.url = null; urls.delete(it) } }) }
 function soltarAuto() { if (nx && nx.auto) cancelNx() }
 
 // ---------- 🎬 Transiciones de video (se ven en la TV y a pantalla completa) ----------
@@ -492,7 +428,7 @@ const fxElige = () => { if (fxSel !== 'azar') return fxSel; const ks = Object.ke
 const luego = (ms, f) => Motor.luego(ms, f), HP = Math.PI / 2;
 const nowA = () => ac && ac.state === 'running' ? ac.currentTime : ac ? ac.currentTime : performance.now() / 1000;
 let jogOn = false, want = false, nx = null, tok = 0, lat = .05, errN = 0, vis = null;
-const vL = () => L.filter(l => !l.base);
+const vL = () => L;
 const envK = l => l.env ? Math.max(0, Math.min(1, (nowA() - l.env.t0) / l.env.d)) : 1;
 // en mezclas largas las dos canciones conviven: la nueva sube primero y la otra se va después (sin hueco en medio)
 const envAt = (e, k0) => { const k = !e.lar ? k0 : e.to > e.from ? Math.min(1, k0 / .55) : Math.max(0, (k0 - .45) / .55); return e.to > e.from ? e.to * Math.sin(Math.asin(Math.min(1, e.from / e.to)) * (1 - k) + HP * k) : e.to + (e.from - e.to) * Math.cos(k * HP) };
@@ -574,7 +510,7 @@ function bombea() {
 function intenta(q, ya) {
   if (nx !== q || q.st !== 'roll') return; const l = q.l, s = l.sy, out = curL, viva = out && !out.el.paused && !out.el.ended;
   if (viva && s && q.p) { const ok = s.err != null && Math.abs(s.err) < .02 && !s.until, quedan = ((out.el.duration || 1e9) - out.el.currentTime) / (out.el.playbackRate || 1);
-    if (!ok && (q.tr = (q.tr || 0) + 1) <= (q.auto && !q.now ? 6 : 2) && quedan > Math.min(q.dur, 6)) { luego(out.it.g.per * 1000 / (out.el.playbackRate || 1), () => intenta(q)); return } }
+    if (!ok && (q.tr = (q.tr || 0) + 1) <= (q.auto && !q.now ? 12 : 5) && quedan > Math.min(q.dur, 6)) { luego(out.it.g.per * 1000 / (out.el.playbackRate || 1), () => intenta(q)); return } }
   entra(q, true);
 }
 function falla(q, msg) {
@@ -600,11 +536,11 @@ function entra(q, on) { // la nueva ya está sonando (en silencio): ahora sí em
   if (scr) scrOff(); if (q.l.sc) q.l.sc.port.postMessage({ k: 'nuevo' }); if (!q.same && curL && curL.it && !atras) { hist.push(curL.it); if (hist.length > 60) hist.shift() } if (!q.same) atras = false;
   nx = null; const inn = q.l, it = q.it, out = curL && curL !== inn ? curL : null, vivo = out && !out.el.paused && !out.el.ended, sd = inn.sd, prev = side;
   want = on; errN = 0; const suena = vivo ? ((out.el.duration || 1e9) - out.el.currentTime) / (out.el.playbackRate || 1) - .15 : 0, D = vivo ? Math.max(.12, q.cut ? .15 : Math.min(q.dur, Math.max(.5, suena))) : .06, lar = vivo && !q.same && D > 3; // siempre la mezcla completa mientras a la otra le quede música
-  if (q.same && out) { inn.lv = out.lv; inn.ax = out.ax; inn.eqv = out.eqv; inn.gvv = out.gvv; if (inn.ag) { inn.ag.gain.cancelScheduledValues(ac.currentTime); inn.ag.gain.setValueAtTime(out.ag.gain.value, ac.currentTime) } eqApply(inn); vocApply(inn, true) }
+  if (q.same && out) { inn.lv = out.lv; inn.ax = out.ax; inn.eqv = out.eqv; inn.gvv = out.gvv; if (inn.ag) { inn.ag.gain.cancelScheduledValues(ac.currentTime); inn.ag.gain.setValueAtTime(out.ag.gain.value, ac.currentTime) } eqApply(inn); filtro(inn, true) }
   else {
     list = list.filter(x => !x.old || x === it); idx = list.indexOf(it); if (idx < 0) { list.push(it); idx = list.length - 1; it.old = true } played.add(it); if (list.every((x, n) => skipI(n) || played.has(x))) { played.clear(); played.add(it); if (list.some((x, n) => !skipI(n) && gKey(x) !== gKey(it))) list.forEach(x => gKey(x) === gKey(it) && played.add(x)) }  /* vuelta completa: sigue la primera carpeta */ side = sd;
     if (inn.ag) { inn.lv = it.lu != null ? it.lu : null; inn.ag.gain.cancelScheduledValues(ac.currentTime); inn.ag.gain.setValueAtTime(auto && it.lu != null ? gainFor(it.lu) : 1, ac.currentTime) }
-    const mem = trkLoad(inn, it, sd); inn.ax = aeq[sd] && !mem ? autoEqFor(it) : null; eqApply(inn); vocApply(inn, true);
+    const mem = trkLoad(inn, it, sd); inn.ax = aeq[sd] && !mem ? autoEqFor(it) : null; eqApply(inn); filtro(inn, true);
     ptx(sd).textContent = it.name + (it.bpm ? ' · ' + it.bpm + ' BPM' : ''); PN.forEach((n, k) => plat(k).classList.toggle('spin', k === sd || (vivo && k === prev)));
   }
   setVol(inn, vol); empty.style.display = 'none'; inn.fx = q.same || !vivo || q.cut ? 'dis' : fxElige(); if (out) out.fxo = out.env ? Math.max(.4, out.op || 0) : 1; curL = inn; it.bad = false;
@@ -620,13 +556,13 @@ function entra(q, on) { // la nueva ya está sonando (en silencio): ahora sí em
 function pega(l) {
   const s = l.sy, n = performance.now(); if (!s) return; const o = s.out;
   if (!o || o.el.paused || (l === curL && !o.env)) { suelta(l); return } if (l.el.paused) return;
-  if (s.until) { if (n < s.until) return; s.until = 0; s.err = 0; s.hold = n + 200; s.h = []; l.el.playbackRate = s.p.r; return }
+  if (s.until) { if (n < s.until) return; s.until = 0; s.err = null; s.hold = n + 200; s.h = []; l.el.playbackRate = s.p.r; return }
   if (n < s.hold) return;
   const e = mod(golpe(o.it, o.el.currentTime) / s.p.f - golpe(l.it, l.el.currentTime) + .5, 1) - .5; s.h.push(e * l.it.g.per / s.p.r); if (s.h.length < 5) return;
   const m = [...s.h].sort((a, b) => a - b)[2]; s.h.shift(); s.err = m; // + = la nueva va atrasada
   if (!s.med) { s.med = true; if (Math.abs(m) < .15) lat = Math.max(0, Math.min(.25, lat + m * .5)) }
   if (Math.abs(m) < .012) return;
-  const early = !s.oye, adj = Math.max(early ? -.08 : -.02, Math.min(early ? .08 : .02, m / .6)); l.el.playbackRate = s.p.r * (1 + adj); s.until = n + Math.min(4000, Math.abs(m / adj) * 1000 / s.p.r);
+  const tope = !s.oye ? .25 : Math.abs(m) > .06 ? .06 : .02, adj = Math.max(-tope, Math.min(tope, m / .6)); l.el.playbackRate = s.p.r * (1 + adj); s.until = n + Math.min(4000, Math.abs(m / adj) * 1000 / s.p.r);
 }
 function suelta(l) { const s = l.sy; if (!s) return; l.sy = null; l.el.playbackRate = s.p.r; if (Math.abs(s.p.r - dk[l.sd || 0].tp) > .001) l.gl = { a: s.p.r, t: performance.now() } } // regresa suave a su velocidad
 function motorTick() {
@@ -641,7 +577,7 @@ function motorTick() {
 }
 Motor.cada(50, motorTick);
 // play(i, true) = mezcla larga · play(i, false) = arranque directo
-function play(i, fade, dur) { audioInit(); { const bl = L.find(l => l.base); if (baseD != null && baseIt && bl && !bl.el.getAttribute('src')) luego(0, () => baseLoad(baseIt)) } if (i < 0 || i >= list.length) return; list[i].bad = false; want = true; pedir({ it: list[i], dur: dur || mixDur(), cut: !fade, now: true }) }
+function play(i, fade, dur) { audioInit(); if (i < 0 || i >= list.length) return; list[i].bad = false; want = true; pedir({ it: list[i], dur: dur || mixDur(), cut: !fade, now: true }) }
 // Salto dentro de la pista sin corte: la misma pista entra ya en el punto nuevo y se mezcla
 const posNow = () => nx && nx.same ? nx.at : timeL(curL)[0];
 function seekMix(t) {
@@ -829,32 +765,100 @@ const tvOn = () => !!(out && !out.closed);
 const tvFull = () => { try { return tvOn() && !out.document.hidden && !!(out.document.fullscreenElement || (out.innerHeight >= out.screen.height - 2 && out.innerWidth >= out.screen.width - 2)) } catch (e) { return false } };
 // Presta el clic de PARTY DJ a la ventana de la TV para que se ponga completa sola
 function tvFs() { if (!tvOn() || tvFull()) return; try { if (out.document.hidden) out.focus() } catch (e) {} try { out.postMessage('pdj-fs', { targetOrigin: location.origin === 'null' || location.protocol === 'file:' ? '/' : location.origin, delegate: 'fullscreen' }) } catch (e) { try { out.pdjFs() } catch (x) {} } }
+let tvPor = null; const porque = x => { tvPor = { t: performance.now(), x } };
 let tvT = 0; function tvVuelve() { if (tvOn() && !tvFull()) { try { out.pdjFs() } catch (e) {} } tvPaint() }
 function tvPaint() { const f = tvFull(); $('bTvFs').hidden = f; $('bTvFs').classList.toggle('ojo', tvOn() && !f); document.body.classList.toggle('tv', tvOn()) }
 Motor.cada(700, () => { if (tvOn() && !tvFull() && performance.now() - tvT > 3000) { tvT = performance.now(); tvVuelve() } else tvPaint() });
-const tvNo = 'input[type=file],label.slot,select,option,a,#bAcc,#bInst,#lockPay,#bTvFs,#bAutoH';
+const tvNo = 'input[type=file],label.slot,select,option,a,#bInst,#bTvFs,#bAutoH,#bLogo,#bPromo,#cta';
 document.addEventListener('click', e => { if (e.isTrusted && tvOn() && !tvFull() && !e.target.closest(tvNo)) tvFs() });
 document.addEventListener('keyup', e => { if (e.isTrusted && e.key !== 'Escape' && tvOn() && !tvFull()) tvFs() });
-$('bTvFs').onclick = async () => { if (tvOn()) { tvFs(); return } if (!(window.screen && screen.isExtended)) { toast('No detecto tu TV. Conecta el HDMI y presiona Windows + P → Extender'); return } await openOut() };
+$('bTvFs').onclick = async () => { if (tvOn()) { tvFs(); return } if (!(window.screen && screen.isExtended)) { ayudaTv(1); return } await openOut() };
 async function openOut() {
   if (tvOn()) return;
   let feat = 'width=960,height=540';
+  let pide = false; try { pide = (await navigator.permissions.query({ name: 'window-management' })).state === 'prompt' } catch (e) {} if (pide) ayudaTv(2);
   try { if ('getScreenDetails' in window) { const sd = await getScreenDetails(); const o = sd.screens.find(x => x !== sd.currentScreen); if (o) feat = `left=${o.availLeft},top=${o.availTop},width=${o.availWidth},height=${o.availHeight}` } } catch (e) {}
+  if (pide) $('ayTv').hidden = true;
   out = window.open('', 'vdj_salida', feat + ',popup=yes' + (feat.startsWith('left') ? ',fullscreen' : ''));
-  if (!out) { toast('Tu navegador bloqueó la ventana. Permite ventanas emergentes para esta página.'); return }
+  if (!out) { ayudaTv(3); return }
   const w = out, d = out.document; d.title = 'PARTY DJ · TV'; d.head.textContent = ''; d.body.textContent = ''; d.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none';
-  const st = d.createElement('style'); st.textContent = 'video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}'; d.head.append(st);
+  const st = d.createElement('style'); st.textContent = capCss + 'video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}'; d.head.append(st);
   mir.forEach(m => { try { m.pause(); m.removeAttribute('src') } catch (e) {} }); mir = vL().map(() => { const m = d.createElement('video'); m.muted = true; m.defaultMuted = true; m.playsInline = true; m.style.opacity = 0; d.body.append(m); return m }); espejo();
   w.pdjFs = new w.Function("var d=document;if(!d.fullscreenElement){try{var p=d.documentElement.requestFullscreen({navigationUI:'hide'});p&&p.catch&&p.catch(function(){})}catch(e){}}");
   w.addEventListener('message', new w.Function('e', "if(e.data==='pdj-fs')window.pdjFs()"));
   d.addEventListener('click', () => w.pdjFs()); let era = false;
-  d.addEventListener('fullscreenchange', () => { const f = !!d.fullscreenElement; if (era && !f) { Supervisor.nota('ojo', 'La TV se salió de pantalla completa'); luego(200, tvVuelve) } else if (f && !era) Supervisor.nota('ok', 'TV en pantalla completa'); era = f; tvPaint() });
-  d.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && /^r$/i.test(e.key))) { e.preventDefault(); return } if (e.key === 'Escape' || /^f/i.test(e.key)) return; document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code })) });
+  d.addEventListener('fullscreenchange', () => { const f = !!d.fullscreenElement; if (era && !f) { Supervisor.nota('ojo', 'La TV se salió de pantalla completa' + (tvPor && performance.now() - tvPor.t < 3000 ? ': ' + tvPor.x : '')); luego(200, tvVuelve) } else if (f && !era) { Supervisor.nota('ok', 'TV en pantalla completa'); try { window.focus() } catch (e) {} } era = f; tvPaint() });
+  d.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && /^r$/i.test(e.key))) { e.preventDefault(); return } if (e.key === 'Escape') { porque('se presionó Esc en la ventana de la TV'); return } if (/^f/i.test(e.key)) return; document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code })) });
   w.addEventListener('pagehide', back); const cuadro = () => { if (out !== w) return; if (fading) { paintV(); vL().forEach((l, i) => mir[i] && fxPone(l, mir[i])) } w.requestAnimationFrame(cuadro) }; w.requestAnimationFrame(cuadro);
-  tvPaint(); tvFs();
+  tvPaint(); tvFs(); capAbre();
   toast(feat.startsWith('left') ? '📺 Video en la TV' : 'Lleva la ventana negra a tu TV y da un clic en ella');
 }
-function back() { mir = []; const o = out; out = null; if (o && !o.closed) o.close(); tvPaint() }
+function back() { capCierra(); mir = []; const o = out; out = null; if (o && !o.closed) o.close(); tvPaint() }
+// ---------- Ayuda para conectar la TV ----------
+function ayudaTv(k) {
+  $('ayT').textContent = k === 1 ? '📺 Conecta tu TV' : k === 2 ? '👆 Dale “Permitir”' : '👆 Permite las ventanas';
+  $('ayL').innerHTML = k === 1 ? '<li>Conecta el cable <b>HDMI</b> de tu computadora a la TV.</li><li>Oprime <b>Windows + P</b> y elige <b>Extender</b> (no Duplicar).</li><li>Regresa aquí y toca <b>⛶ Pantalla completa TV</b>.</li>'
+    : k === 2 ? '<li>Arriba a la izquierda Chrome pregunta si PARTY DJ puede <b>administrar ventanas en todas tus pantallas</b>.</li><li>Toca <b>Permitir</b>. Solo lo pide la primera vez.</li>'
+    : '<li>Arriba a la derecha, en la barra de la dirección, toca el ícono de <b>ventana bloqueada</b>.</li><li>Elige <b>Permitir siempre</b> las ventanas emergentes y presiona Listo.</li><li>Toca otra vez <b>⛶ Pantalla completa TV</b>.</li>';
+  $('ayTv').hidden = false;
+}
+$('ayX').onclick = () => $('ayTv').hidden = true; $('ayTv').onclick = e => { if (e.target.id === 'ayTv') $('ayTv').hidden = true };
+
+// ---------- ✨ Mi logo y 🎬 Video promo: se ven encima del video; la música nunca se toca ----------
+const capCss = '#pdjP{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:8;opacity:0;transition:opacity .5s}#pdjL{position:absolute;z-index:9;left:0;top:0;opacity:0;pointer-events:none;filter:drop-shadow(0 0 1.2vh #7fd4ff)}';
+document.head.append(Object.assign(document.createElement('style'), { textContent: capCss.replace(/#pdj/g, '#stage #pdj') }));
+const cap = { logo: null, promo: null, logoOn: false, promoOn: false, eL: null, eP: null, esq: 0 };
+const ESQ = ['abajo a la derecha', 'arriba a la derecha', 'arriba a la izquierda', 'abajo a la izquierda']; try { cap.esq = (+localStorage.getItem('vdj_esq') || 0) % 4 } catch (e) {}
+const capDb = new Promise(ok => { try { const q = indexedDB.open('pdj_tv', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null) } catch (e) { ok(null) } });
+const capGuarda = async (k, f) => { const d = await capDb; if (d) try { d.transaction('f', 'readwrite').objectStore('f').put(f, k) } catch (e) {} };
+const capLee = async k => { const d = await capDb; if (!d) return null; return new Promise(ok => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null) }) };
+const capDonde = () => tvOn() ? out.document.body : document.fullscreenElement === stage ? stage : null;
+function capPaint() {
+  [['Logo', 'logo', '✨', 'Mi logo'], ['Promo', 'promo', '🎬', 'Video promo']].forEach(([id, k, ic, nom]) => { const c = cap[k], on = cap[k + 'On'], p = $('b' + id + 'P');
+    $('b' + id).innerHTML = ic + ' <em>' + esc(c ? c.name.replace(/\.[^.]+$/, '') : nom) + '</em>'; $('g' + id).classList.toggle('on', !!c); p.disabled = !c; p.textContent = on ? '■' : '▶'; p.classList.toggle('va', on);
+    p.title = !c ? 'Primero carga tu archivo tocando la cápsula' : on ? 'Quitar de la TV' : 'Mandar a la TV' });
+}
+function capPon(k, f, guarda) { const v = cap[k]; if (v) URL.revokeObjectURL(v.url); cap[k] = { name: f.name || (k === 'logo' ? 'Mi logo' : 'Video promo'), url: URL.createObjectURL(f) }; if (guarda) capGuarda(k, f); capPaint() }
+async function capCarga(k) {
+  const img = k === 'logo', inp = $(img ? 'inLogo' : 'inPromo'); porque('se abrió el buscador de archivos');
+  if (tvOn() && window.showOpenFilePicker) { // con la TV puesta: al escoger, la TV regresa sola a pantalla completa
+    try { const [h] = await showOpenFilePicker({ types: [img ? { description: 'Logotipo', accept: { 'image/*': ['.png', '.apng', '.gif', '.webp', '.jpg', '.jpeg', '.svg'] } } : { description: 'Video', accept: { 'video/*': ['.mp4', '.webm', '.mov', '.m4v'] } }] }); tvFs(); capElige(k, await h.getFile()) } catch (e) { if (e.name !== 'AbortError') inp.click(); else tvVuelve() } return }
+  inp.click();
+}
+function capElige(k, f) {
+  if (!f) return; const img = k === 'logo'; if (!(img ? /^image\//.test(f.type) || /\.(png|apng|gif|webp|jpe?g|svg)$/i.test(f.name) : /^video\//.test(f.type) || EXT.test(f.name))) { toast(img ? 'Ese archivo no es una imagen. Usa PNG, GIF o WebP' : 'Ese archivo no es un video'); return }
+  if (cap[k + 'On']) img ? logoQuita() : promoQuita(); capPon(k, f, true); toast((img ? '✨ Logo listo' : '🎬 Video promo listo') + '. Toca ▶ para mandarlo a la TV');
+}
+const sinTv = () => { toast('Se ve en la TV: conéctala con ⛶ Pantalla completa TV') };
+// el logo entra grande, recorre toda la pantalla y se acomoda en su esquina
+function logoPone(corre) {
+  const b = capDonde(); if (!b || !cap.logo) return; if (cap.eL) cap.eL.remove();
+  const w = b.ownerDocument.defaultView, e = cap.eL = b.ownerDocument.createElement('img'); e.id = 'pdjL'; e.alt = ''; b.append(e);
+  e.onload = () => { if (cap.eL !== e) return; const W = w.innerWidth, H = w.innerHeight, nw = e.naturalWidth || 400, nh = e.naturalHeight || 400, g = Math.min(W * .46 / nw, H * .56 / nh), aw = nw * g, ah = nh * g, c = Math.min(W * .17 / aw, H * .17 / ah);
+    e.style.width = aw + 'px'; e.style.height = ah + 'px'; const m = H * .035, der = cap.esq < 2, aba = cap.esq === 0 || cap.esq === 3, fx = der ? W - m - aw * c / 2 : m + aw * c / 2, fy = aba ? H - m - ah * c / 2 : m + ah * c / 2;
+    const t = (x, y, s, o = 1) => ({ transform: `translate(${x - aw / 2}px,${y - ah / 2}px) scale(${s})`, opacity: o }), fin = t(fx, fy, c); Object.assign(e.style, { transform: fin.transform, opacity: 1 });
+    const brilla = () => { if (cap.eL === e && e.isConnected) e.animate([{ transform: fin.transform }, { transform: t(fx, fy, c * 1.09).transform, filter: 'drop-shadow(0 0 2.4vh #fff) brightness(1.35)' }, { transform: fin.transform }], { duration: 1600, easing: 'ease-in-out' }) };
+    if (corre) e.animate([{ ...t(-aw * .6, H * .5, .9), offset: 0 }, { ...t(W * .78, H * .34, .95), offset: .3 }, { ...t(W * .22, H * .66, .95), offset: .58 }, { ...t(W * .5, H * .5, 1.12), offset: .76 }, { ...t(W * .5, H * .5, 1.12), offset: .84 }, { ...fin, offset: 1 }], { duration: 6500, easing: 'ease-in-out' }).onfinish = brilla;
+    clearInterval(cap.br); cap.br = setInterval(brilla, 12000) };
+  e.onerror = () => { if (cap.eL !== e) return; logoQuita(); toast('No se pudo abrir ese logo. Prueba con un PNG') }; e.src = cap.logo.url;
+}
+function logoQuita() { cap.logoOn = false; clearInterval(cap.br); const e = cap.eL; cap.eL = null; if (e) { try { e.animate([{ opacity: 1 }, { opacity: 0 }], 400).onfinish = () => e.remove() } catch (x) { e.remove() } } capPaint() }
+function promoQuita() { cap.promoOn = false; const e = cap.eP; cap.eP = null; if (e) { e.style.opacity = 0; setTimeout(() => { try { e.pause(); e.removeAttribute('src'); e.load(); e.remove() } catch (x) {} }, 550) } capPaint() }
+function promoPone() {
+  const b = capDonde(); if (!b) { sinTv(); return } const e = cap.eP = b.ownerDocument.createElement('video'); e.id = 'pdjP'; e.muted = e.defaultMuted = true; e.playsInline = true; b.append(e); cap.promoOn = true; capPaint();
+  const mia = f => () => { if (cap.eP === e) f() }; e.onplaying = mia(() => e.style.opacity = 1); e.onended = mia(() => { promoQuita(); toast('🎬 Terminó el video promo') }); e.onerror = mia(() => { promoQuita(); toast('No se pudo abrir ese video. Prueba con un MP4') });
+  e.src = cap.promo.url; e.play().catch(mia(() => { promoQuita(); toast('No se pudo reproducir el video promo') }));
+}
+function capAbre() { if (cap.logoOn) logoPone(true) } // se conectó la TV: el logo hace su entrada
+function capCierra() { cap.eL = null; clearInterval(cap.br); if (cap.promoOn) { cap.promoOn = false; cap.eP = null; capPaint() } }
+$('bLogo').onclick = () => capCarga('logo'); $('bPromo').onclick = () => capCarga('promo');
+$('inLogo').onchange = e => { capElige('logo', e.target.files[0]); e.target.value = ''; tvFs() }; $('inPromo').onchange = e => { capElige('promo', e.target.files[0]); e.target.value = ''; tvFs() };
+$('bLogoP').onclick = () => { if (cap.logoOn) { logoQuita(); return } if (!capDonde()) { sinTv(); return } cap.logoOn = true; capPaint(); logoPone(true) };
+$('bPromoP').onclick = () => cap.promoOn ? promoQuita() : promoPone();
+$('gLogo').oncontextmenu = e => { e.preventDefault(); cap.esq = (cap.esq + 1) % 4; try { localStorage.setItem('vdj_esq', cap.esq) } catch (x) {} toast('✨ El logo va ' + ESQ[cap.esq]); if (cap.logoOn) logoPone(false) };
+document.addEventListener('fullscreenchange', () => { if (tvOn()) return; if (document.fullscreenElement === stage) capAbre(); else { if (cap.eL) cap.eL.remove(); if (cap.eP) promoQuita(); capCierra() } });
+capPaint(); ['logo', 'promo'].forEach(k => capLee(k).then(f => { if (f && !cap[k]) capPon(k, f) }));
+
 // Detección automática de pantalla externa (HDMI)
 let autoTried = false;
 function autoHPaint() { $('bAutoH').textContent = '📺 Auto HDMI: ' + (autoH ? 'ON' : 'OFF'); $('bAutoH').classList.toggle('on', autoH) }
@@ -864,17 +868,16 @@ async function hdmiCheck(fromUser) {
   const ext = !!(window.screen && screen.isExtended);
   if (ext && autoH && !(out && !out.closed) && (fromUser || !autoTried) && list.length) {
     autoTried = true; await openOut();
-    if (!out || out.closed) toast('📺 TV detectada: toca ⛶ Pantalla completa TV y permite las ventanas emergentes');
   }
-  if (!ext && out && !out.closed && autoH) { back(); toast('Pantalla externa desconectada: el video regresó aquí') }
+  if (!ext && out && !out.closed && autoH) { await new Promise(k => luego(2500, k)); if (screen.isExtended || !tvOn()) { tvPaint(); return } /* fue un parpadeo del HDMI: la TV sigue */ back(); toast('Pantalla externa desconectada: el video regresó aquí') }
 }
-try { screen.addEventListener('change', () => { autoTried = false; hdmiCheck(false) }) } catch (e) {}
+try { screen.addEventListener('change', () => { porque('Windows cambió algo de las pantallas'); autoTried = false; hdmiCheck(false) }) } catch (e) {}
 document.addEventListener('pointerdown', () => { if (autoH && !autoTried && window.screen && screen.isExtended && list.length && !(out && !out.closed)) hdmiCheck(false) }, true);
 addEventListener('pagehide', () => { if (out && !out.closed) out.close() });
 stage.addEventListener('dblclick', full);
 
 document.addEventListener('keydown', e => {
-  if (e.target.matches && e.target.matches('input[type=search],input[type=url]')) return;
+  if (!$('cta').hidden || !$('dos').hidden || (e.target.matches && e.target.matches('input[type=search],input[type=url]'))) return;
   if (e.code === 'Space') { e.preventDefault(); toggle() }
   else if (e.key === 'n' || e.key === 'N') list.length && manualNext();
   else if (e.key === 'p' || e.key === 'P') list.length && prev();
@@ -911,9 +914,9 @@ $('cross').addEventListener('change', e => { crossD = false; const v = +e.target
 const txt = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t };
 function uiDecks() {
   PN.forEach((n, d) => {
-    const viva = curL && curL.it && side === d, bs = baseD === d && baseIt, pv = !viva && !bs && nx && nx.it && !nx.same ? nx : null, sale = !viva && L.find(l => !l.base && l.it && l.sd === d && l.env && !l.env.to), it = viva ? curL.it : bs ? baseIt : sale ? sale.it : pv ? pv.it : null;
-    txt('pt' + n, viva ? it.name : bs ? '🥁 Base: ' + it.name : sale ? 'Saliendo: ' + it.name : pv ? (['ready', 'arm2', 'armed', 'start', 'roll'].includes(pv.st) ? 'Sigue, ya lista: ' : 'Sigue: ') + it.name : list.some(x => x.slot === d + 1) ? 'En espera' : 'Carga una carpeta para empezar');
-    const l = viva ? curL : sale || (bs ? L.find(x => x.base) : pv && pv.l), r = l ? l.el.playbackRate || 1 : 1;
+    const viva = curL && curL.it && side === d, pv = !viva && nx && nx.it && !nx.same ? nx : null, sale = !viva && L.find(l => l.it && l.sd === d && l.env && !l.env.to), it = viva ? curL.it : sale ? sale.it : pv ? pv.it : null;
+    txt('pt' + n, viva ? it.name : sale ? 'Saliendo: ' + it.name : pv ? (['ready', 'arm2', 'armed', 'start', 'roll'].includes(pv.st) ? 'Sigue, ya lista: ' : 'Sigue: ') + it.name : list.some(x => x.slot === d + 1) ? 'En espera' : 'Carga una carpeta para empezar');
+    const l = viva ? curL : sale || (pv && pv.l), r = l ? l.el.playbackRate || 1 : 1;
     txt('bpm' + n, it ? (it.bpm ? String(Math.round((it.g && it.g.bpm || it.bpm) * r)) : it.bpm === 0 ? '–' : '···') : '–');
     const du = l && l.el.duration || 0; txt('fal' + n, viva || sale ? 'FALTAN' : 'DURA'); txt('rem' + n, viva ? (du ? fmt(Math.max(0, resta())) : '–') : sale ? fmt((1 - envK(sale)) * sale.env.d) : du ? (() => { const [a, z] = trims(it, du); return fmt(z - a) })() : '–');
     $('dk' + n).classList.toggle('act', !!viva && want); $('slot' + (d + 1)).classList.toggle('gr', !!viva && want); $('sy' + n).classList.toggle('on', rit);
@@ -930,7 +933,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
   const dib = t => { requestAnimationFrame(dib); if (t - t0 < 38) return; t0 = t; if (document.fullscreenElement === stage) return;
     PN.forEach((n, d) => { const c = cv[d], g = cx[d], S = Math.round(c.clientWidth * Math.min(1.5, devicePixelRatio || 1)); if (!S) return; if (c.width !== S) c.width = c.height = S;
       g.globalAlpha = 1; g.fillStyle = '#08090e'; g.fillRect(0, 0, S, S); let hay = false;
-      L.filter(l => l.it && l.sd === d && (l.base ? baseD === d : l.op > .01)).sort((a, b) => (a === curL) - (b === curL)).forEach(l => { hay = pinta(g, S, l.el, l.base || !hay ? 1 : l.op) || hay });
+      L.filter(l => l.it && l.sd === d && l.op > .01).sort((a, b) => (a === curL) - (b === curL)).forEach(l => { hay = pinta(g, S, l.el, !hay ? 1 : l.op) || hay });
       if (!hay && nx && !nx.same && nx.l && (nx.l.sd === d || side !== d)) { hay = pinta(g, S, nx.l.el, .55) }
       if (!hay) { g.globalAlpha = 1; g.fillStyle = '#38b6ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${S * .3}px Montserrat,sans-serif`; g.fillText(n, S / 2, S * .46); g.fillStyle = '#fff'; g.font = `600 ${S * .055}px Montserrat,sans-serif`; g.fillText(list.some(x => x.slot === d + 1) ? 'En espera' : 'Carga una carpeta 📁', S / 2, S * .7) } }) };
   requestAnimationFrame(dib); }
@@ -941,9 +944,9 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     ['g', 'jog', '🌀 Plato: despacio = scratch · girón = cambiar pista', 'rel'], ['g', 'shuf', '🔀 Aleatorio', 'btn'], ['g', 'rit', '🥁 Ritmo', 'btn'], ['g', 'auto', '🎚️ Auto volumen', 'btn'],
     ['g', 'vol', '🔊 Volumen general', 'abs'], ['g', 'xf', '⏱ Duración de la mezcla', 'abs'], ['g', 'cross', '↔️ Crossfader: hacia A = Plato A · hacia B = Plato B', 'abs'], ['g', 'brw', '🔎 Perilla navegar: buscar canción', 'rel'], ['g', 'brwp', '🔎 Presionar navegar: abrir plato / poner la canción', 'btn'], ['g', 'brwb', '🔎 Regresar a elegir plato (Shift + presionar)', 'btn']
   ];
-  ACT.push(['c', 'cfd', 'Volumen del plato (fader de canal)', 'abs'], ['c', 'cflt', 'Filtro: izquierda solo voz · derecha quitar voz', 'abs'], ['c', 'ctp', 'Velocidad', 'abs'], ['c', 'ceqL', 'Graves', 'abs'], ['c', 'ceqM', 'Medios', 'abs'], ['c', 'ceqH', 'Agudos', 'abs']);
+  ACT.push(['c', 'cfd', 'Volumen del plato (fader de canal)', 'abs'], ['c', 'cflt', 'Filtro: izquierda quita agudos · derecha quita graves', 'abs'], ['c', 'ctp', 'Velocidad', 'abs'], ['c', 'ceqL', 'Graves', 'abs'], ['c', 'ceqM', 'Medios', 'abs'], ['c', 'ceqH', 'Agudos', 'abs']);
   PN.forEach((n, d) => ACT.push(
-    ['p' + d, 'pp' + d, '⏯ Play / Pausa', 'btn'], ['p' + d, 'cu' + d, '⏮ Cue: regresar al inicio', 'btn'], ['p' + d, 'nx' + d, '⏭ Load: siguiente canción del plato', 'btn'], ['p' + d, 'jg' + d, '🌀 Plato: despacio = scratch · girón = cambiar pista', 'rel'], ['p' + d, 'flt' + d, 'Filtro: izq. solo voz · der. quitar voz', 'abs'],
+    ['p' + d, 'pp' + d, '⏯ Play / Pausa', 'btn'], ['p' + d, 'cu' + d, '⏮ Cue: regresar al inicio', 'btn'], ['p' + d, 'nx' + d, '⏭ Load: siguiente canción del plato', 'btn'], ['p' + d, 'jg' + d, '🌀 Plato: despacio = scratch · girón = cambiar pista', 'rel'], ['p' + d, 'flt' + d, 'Filtro: izq. quita agudos · der. quita graves', 'abs'],
     ['p' + d, 'fd' + d, 'Fader de volumen', 'abs'], ['p' + d, 'tr' + d, 'TRIM: nivel de la canción', 'abs'], ['p' + d, 'tp' + d, 'Velocidad (TEMPO)', 'abs'],
     ['p' + d, 'eqL' + d, 'Graves', 'abs'], ['p' + d, 'eqM' + d, 'Medios', 'abs'], ['p' + d, 'eqH' + d, 'Agudos', 'abs'], ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => ['p' + d, 'hc' + d + i, 'HOT CUE ' + i, 'btn'])));
   const GRP = { g: 'General', c: 'Plato que está sonando', p0: 'Plato A (lado izquierdo)', p1: 'Plato B (lado derecho)' };
@@ -954,6 +957,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
         m['n:' + o + ':0'] = 'pp' + o; m['n:' + o + ':1'] = 'cu' + o; m['n:' + o + ':2'] = 'rit'; m['n:' + o + ':3'] = 'rit'; m['c:' + o + ':22'] = 'tr' + o;
         [4, 6].forEach(c => { for (let n = 1; n <= 64; n++) { const q = (n - 1) % 16; m['n:' + (c + o) + ':' + n] = (q < 8 ? 'hc' : 'hx') + o + (q % 8 + 1) } }); // los 8 pads, sin importar el modo encendido
         m['c:' + o + ':9'] = 'tp' + o; m['c:' + o + ':31'] = 'eqL' + o; m['c:' + o + ':30'] = 'eqM' + o; m['c:' + o + ':29'] = 'eqH' + o;
+        m['c:' + o + ':25'] = 'eqL' + o; m['c:' + o + ':24'] = 'eqM' + o; m['c:' + o + ':23'] = 'eqH' + o; // los números que manda la perilla física
         m['c:' + o + ':26'] = 'flt' + o; m['c:' + o + ':28'] = 'fd' + o; m['c:' + o + ':6'] = 'jg' + o; m['c:' + o + ':33'] = 'jg' + o; m['c:' + o + ':34'] = 'jg' + o });
       m['n:15:2'] = 'nx0'; m['n:15:3'] = 'nx1'; m['c:15:8'] = 'cross'; m['c:15:0'] = 'brw'; m['c:15:1'] = 'brw'; m['n:15:6'] = 'brwp'; m['n:15:65'] = 'brwp'; m['n:15:7'] = 'brwb'; m['n:15:66'] = 'brwb'; return m })() },
     { name: 'Pioneer DDJ', re: /DDJ|Pioneer|AlphaTheta/i, map: (() => { const m = {}; [0, 1].forEach(o => {
@@ -1007,7 +1011,7 @@ Motor.cada(100, () => { if (document.hidden) return; PN.forEach((n, d) => { let 
     if (brLvl === 2) { closeLists(); dkGid[d] = brSel; brAbre(); return }
     brPlay();
   }
-  function brPlay() { if (brLvl !== 1 || brSel === 'X' || brSel < 0 || performance.now() - brT > 30000) return false; const i = brSel, d = brD(); brLvl = 0; brSel = -1; closeLists(); brPaint(); if (curL && i === idx && baseD !== d) { if (!want) toggle(); return true } if (baseD === d) baseLoad(list[i]); else play(i, !!curL, mixDur()); return true }
+  function brPlay() { if (brLvl !== 1 || brSel === 'X' || brSel < 0 || performance.now() - brT > 30000) return false; const i = brSel, d = brD(); brLvl = 0; brSel = -1; closeLists(); brPaint(); if (curL && i === idx) { if (!want) toggle(); return true } play(i, !!curL, mixDur()); return true }
   function brBack() { // un paso atrás; nunca toca la música
     brT = performance.now(); const d = brD(), f = brLvl === 1 && dkGid[d] != null ? dkGid[d] : null; closeLists(); brSel = -1; brLvl = 0;
     if (f != null) { dkgOpen[d] = true; grpRender(); dkTxt(); listPos(); brLvl = 2; brSel = f } brPaint() }
@@ -1136,17 +1140,28 @@ PN.forEach((n, d) => { const b = $('aeq' + n); if (!b) return; const paint = () 
     if (lock && $('lock').hidden) { $('lockTxt').textContent = s.noAcc ? 'Crea tu cuenta gratis para empezar tus ' + PDJ.C.trialDays + ' días de prueba. Solo te pedimos tu correo.' : s.label + '. Activa tu suscripción para seguir mezclando; tus carpetas, ecualizaciones y marcas siguen guardadas.'; $('lockPay').textContent = s.noAcc ? '👤 Crear mi cuenta gratis' : '💳 Activar mi suscripción'; try { stop() } catch (e) {} }
     $('lock').hidden = !lock;
   }
-  const openAcc = () => window.open('cuenta.html', '_blank');
+  // Mi cuenta se abre encima: la música sigue y nunca se duplica PARTY DJ
+  const openAcc = () => { const f = $('ctaF'); $('cta').hidden = false; f.src = 'cuenta.html?dentro=1'; $('ctaX').focus() };
+  const cierra = () => { $('cta').hidden = true; $('ctaF').src = 'about:blank'; if (PDJ.ready && navigator.onLine) PDJ.refresh().then(paint).catch(() => {}); paint() };
+  $('ctaX').onclick = cierra; addEventListener('message', e => { if (e.origin === location.origin && e.data === 'pdj-regresa') cierra() });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cta').hidden) cierra() });
   acc.onclick = openAcc; $('lockPay').onclick = openAcc;
   paint(); setInterval(paint, 30000);
   window.addEventListener('storage', e => { if (e.key === 'pdj_sub' || e.key === 'pdj_sim') paint() });
   window.addEventListener('focus', paint);
+  // Un solo PARTY DJ a la vez: si ya hay uno abierto, el segundo avisa y no toca nada
+  if (navigator.locks && !window.__varios) {
+    const mio = { mode: 'exclusive' }; let ok = false; const tengo = () => { ok = true; $('dos').hidden = true; return new Promise(() => {}) }, perdi = () => { ok = false; try { stop(); if (tvOn()) back() } catch (e) {} $('dosT').textContent = 'PARTY DJ se está usando en otra ventana'; $('dos').hidden = false };
+    const pide = o => navigator.locks.request('pdj-uno', Object.assign({}, mio, o), tengo).catch(e => { if (e && e.name === 'AbortError') perdi() }); pide();
+    setTimeout(() => { if (!ok) $('dos').hidden = false }, 900); $('dosAqui').onclick = () => pide({ steal: true }); $('dosCierra').onclick = () => { window.close(); toast('Cierra esta pestaña con la ✕ de arriba') };
+  }
   if (PDJ.ready && navigator.onLine) setTimeout(() => PDJ.refresh().then(paint).catch(() => {}), 2500);
 })();
 
 // ---------- Instalar en mi PC ----------
 (() => {
   let ev = null; const b = $('bInst');
+  $('instU').textContent = location.host || 'la página de PARTY DJ';
   const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const paint = () => { if (installed()) { b.textContent = '✔ Instalada'; b.disabled = true } else if (/Android|iPhone|iPad/i.test(navigator.userAgent)) b.textContent = '📱 Instalar app' };
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e });
@@ -1155,5 +1170,5 @@ PN.forEach((n, d) => { const b = $('aeq' + n); if (!b) return; const paint = () 
   $('instClose').onclick = () => { $('inst').hidden = true }; $('inst').onclick = e => { if (e.target.id === 'inst') $('inst').hidden = true };
   paint();
 })();
-window.__pdj = () => ({ list, curL, idx, L, fading, side, nx, want, ac, envV, golpe, lat, play, seekMix, out, mir, dk, trk, autoM, resta, outs: 1 });
+window.__pdj = () => ({ list, curL, idx, L, fading, side, nx, want, ac, envV, golpe, lat, play, seekMix, out, mir, dk, trk, autoM, resta, cap, outs: 1 });
 }

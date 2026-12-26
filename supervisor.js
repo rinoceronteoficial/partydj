@@ -22,7 +22,7 @@ window.Supervisor = (() => {
     if (el.paused && !(s.nx && s.nx.now)) { nota('fix', 'La música se pausó sola: la reactivé'); el.play().catch(() => {}) }
     if (!l.env && l.xg && l.xg.gain.value < .9) { nota('fix', 'El volumen quedó abajo al terminar la mezcla: lo subí'); A.nivel(l) }
     // canción encimada que no debía seguir sonando
-    const sobra = s.L.filter(x => !x.base && x !== l && !x.env && !x.el.paused && !(s.nx && s.nx.l === x));
+    const sobra = s.L.filter(x => x !== l && !x.env && !x.el.paused && !(s.nx && s.nx.l === x));
     if (sobra.length) { if (++extra >= 2) { extra = 0; sobra.forEach(A.quita); nota('fix', 'Quité una canción que se quedó encimada') } } else extra = 0;
     // velocidad correcta fuera de la mezcla
     if (!s.fading && !l.sy && !l.gl && !s.jog && Math.abs(el.playbackRate - s.dk[l.sd || 0].tp) > .003) { A.tempo(l); nota('fix', 'Regresé la velocidad a la que tienes puesta') }
@@ -40,15 +40,15 @@ window.Supervisor = (() => {
     if (!A) return; const s = A.estado();
     if (s.curL && s.curL.it && s.curL.it !== last) { last = s.curL.it; songs++ }
     if (s.fading && mixing) {
-      const p = s.L.filter(l => !l.base && l.it && !l.el.paused).reduce((a, l) => a + Math.pow(A.env(l), 2), 0); mixing.min = Math.min(mixing.min, p);
+      const p = s.L.filter(l => l.it && !l.el.paused).reduce((a, l) => a + Math.pow(A.env(l), 2), 0); mixing.min = Math.min(mixing.min, p);
       if (p < .45 && s.want) { if (++low === 5) { low = 0; nota('fix', 'Hueco en la mezcla: subí la que entra'); A.apura() } } else low = 0;
-      if (s.curL && s.curL.sy && s.curL.sy.err != null) mixing.err = Math.round(Math.abs(s.curL.sy.err) * 1000);
+      if (s.curL && s.curL.sy && s.curL.sy.err != null) { mixing.err = Math.round(Math.abs(s.curL.sy.err) * 1000); if (mixing.err > 60) mixing.mal++ }
     }
-    if (!s.fading && mixing) { okMix++; nota('ok', 'Mezcla de ' + mixing.d.toFixed(0) + ' s terminada' + (mixing.err != null ? ' · golpes a ' + mixing.err + ' milésimas' : ' · ritmos distintos, sin forzar velocidad') + (mixing.min > .6 ? ' · sin huecos' : ' · volumen mínimo ' + Math.round(mixing.min * 100) + '%')); mixing = null }
+    if (!s.fading && mixing) { const mal = mixing.err != null && (mixing.err > 45 || mixing.mal > 10); if (!mal) okMix++; nota(mal ? 'ojo' : 'ok', (mal ? 'Golpes corridos · mezcla de ' : 'Mezcla de ') + mixing.d.toFixed(0) + ' s terminada' + (mixing.err != null ? ' · golpes a ' + mixing.err + ' milésimas' : ' · ritmos distintos, sin forzar velocidad') + (mixing.min > .6 ? ' · sin huecos' : ' · volumen mínimo ' + Math.round(mixing.min * 100) + '%')); mixing = null }
   }
   return {
     start(api) { A = api; api.cada(1000, vida); api.cada(100, mezcla); nota('ok', 'Supervisor activo') },
-    mezclaInicia(d, quedaban, prog, emp) { mixing = { d, min: 1, err: null, emp }; low = 0; if (prog && d < prog - 1.5) nota('ojo', 'Mezcla más corta (' + d.toFixed(0) + ' s): a la canción solo le quedaban ' + Math.max(0, quedaban).toFixed(0) + ' s de música') },
+    mezclaInicia(d, quedaban, prog, emp) { mixing = { d, min: 1, err: null, mal: 0, emp }; low = 0; if (prog && d < prog - 1.5) nota('ojo', 'Mezcla más corta (' + d.toFixed(0) + ' s): a la canción solo le quedaban ' + Math.max(0, quedaban).toFixed(0) + ' s de música') },
     // lo programado: la mezcla a mano o automática nunca baja del mínimo si la canción alcanza
     duracion(d, prog, max) { const m = Math.min(prog, max); if (d < m - .6) { nota('fix', 'La mezcla iba a durar ' + d.toFixed(1) + ' s: la dejé en ' + m.toFixed(0) + ' s'); return m } return d },
     nota, log: () => log, resumen: () => ({ fixes, okMix, songs, mins: Math.round((Date.now() - tStart) / 60000) }),
